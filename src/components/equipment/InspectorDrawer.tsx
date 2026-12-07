@@ -39,7 +39,7 @@ export function InspectorDrawer() {
   const related = [...relatedEquipment(id)];
   const controls = controlsFor(id);
   return (
-    <aside aria-label="Equipment inspector" className="flex w-full flex-col gap-3 border-l border-line bg-[#10161e] p-4 lg:w-[340px] lg:shrink-0">
+    <aside aria-label="Equipment inspector" className="flex max-h-[50vh] w-full shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-[#10161e] p-4 lg:max-h-none lg:w-[340px]">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-[11px] tracking-widest text-faint">INSPECTOR</div>

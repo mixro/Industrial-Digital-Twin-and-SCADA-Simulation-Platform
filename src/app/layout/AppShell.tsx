@@ -35,7 +35,7 @@ function TopBar() {
   const unack = alarms.filter((a) => a.state === 'ACTIVE_UNACK' || a.state === 'CLEARED_UNACK').length;
   const critical = alarms.some((a) => a.priority === 'Critical' && a.state === 'ACTIVE_UNACK');
   return (
-    <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-[#10161e] px-4 py-2.5">
+    <header className="z-30 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-[#10161e] px-4 py-2.5">
       <div className="flex items-center gap-2">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" strokeWidth="2" aria-hidden="true">
           <path d="M3 21h18M5 21V9l5 3V9l5 3V5h4v16" />
@@ -126,14 +126,14 @@ function Toasts() {
 
 export function AppShell() {
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-panel focus:p-2">
         Skip to content
       </a>
       <TopBar />
-      <div className="flex flex-1 flex-col lg:flex-row">
-        <nav aria-label="Departments" className="border-b border-line bg-[#0e141b] p-2 lg:w-56 lg:shrink-0 lg:border-b-0 lg:border-r">
-          <ul className="flex gap-1 overflow-x-auto lg:flex-col">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <nav aria-label="Departments" className="no-scrollbar shrink-0 border-b border-line bg-[#0e141b] p-2 lg:w-56 lg:overflow-y-auto lg:overscroll-contain lg:border-b-0 lg:border-r">
+          <ul className="no-scrollbar flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
             {NAV.map(({ path, label, icon: Icon }) => (
               <li key={path} className="shrink-0">
                 <NavLink
@@ -150,7 +150,7 @@ export function AppShell() {
             ))}
           </ul>
         </nav>
-        <main id="main" className="min-w-0 flex-1 p-4 lg:p-5">
+        <main id="main" className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:p-5">
           <Outlet />
         </main>
         <InspectorDrawer />

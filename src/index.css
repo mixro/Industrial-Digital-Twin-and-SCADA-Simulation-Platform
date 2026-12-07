@@ -76,3 +76,12 @@ html.reduce-motion .alarm-blink {
 .hide-labels [data-label] {
   display: none;
 }
+
+/* Scrollable without a visible scrollbar (side navigation). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
