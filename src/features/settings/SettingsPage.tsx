@@ -3,6 +3,7 @@ import type { Role } from '@/types/contracts';
 import { usePlant } from '@/store/plantStore';
 import { Button, Card, ConfirmDialog, PageHeader } from '@/components/common/ui';
 import { clearHistory, SESSION_ID } from '@/services/persistence/historyDb';
+import { clearTrends, getRetention, RETENTION_OPTIONS, setRetention } from '@/services/persistence/trendDb';
 import { PERMISSIONS } from '@sim/commands/permissions';
 import { ALARM_DEFS } from '@sim/alarms/definitions';
 import { DT } from '@sim/engine/engine';
@@ -18,6 +19,7 @@ export default function SettingsPage() {
   const [name, setDraft] = useState(user.name);
   const [reduce, setReduce] = useState(() => localStorage.getItem('scada.reduceMotion') === '1');
   const [asking, setAsking] = useState(false);
+  const [keepRuns, setKeepRuns] = useState(getRetention);
 
   useEffect(() => {
     document.documentElement.classList.toggle('reduce-motion', reduce);
@@ -89,20 +91,39 @@ export default function SettingsPage() {
         </Card>
         <Card title="Data retention">
           <p className="text-xs text-muted">
-            Alarm, event and scenario-run history is stored in this browser (IndexedDB). Current session {SESSION_ID}. Live trends keep the last hour in memory.
+            Alarm, event and scenario-run history is stored in this browser (IndexedDB). Current session {SESSION_ID}. Live trends keep the last hour in memory; the trend historian keeps 10 s averages for 24 h and 2 min averages for 7 days of simulated time per run.
           </p>
+          <label className="mt-3 flex items-center gap-2 text-xs">
+            <span className="text-muted">Keep historian data for the last</span>
+            <select
+              className="rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-xs"
+              value={keepRuns}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setKeepRuns(n);
+                setRetention(n);
+              }}
+            >
+              {RETENTION_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+            <span className="text-muted">simulation runs</span>
+          </label>
           <Button className="mt-3" tone="danger" size="sm" onClick={() => setAsking(true)}>
             Clear stored history
           </Button>
           <ConfirmDialog
             open={asking}
             title="Clear stored history?"
-            body="Deletes all stored alarms, events and scenario runs from this browser. This cannot be undone."
+            body="Deletes all stored alarms, events, scenario runs and historian trends from this browser. This cannot be undone."
             confirmLabel="Clear history"
             onCancel={() => setAsking(false)}
             onConfirm={() => {
               setAsking(false);
-              void clearHistory().then(() => toast('ok', 'Stored history cleared'));
+              void Promise.all([clearHistory(), clearTrends()]).then(() => toast('ok', 'Stored history cleared'));
             }}
           />
         </Card>

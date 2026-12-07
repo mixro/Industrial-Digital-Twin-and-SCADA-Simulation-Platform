@@ -53,7 +53,35 @@ Discrete PI (Kp 4, Ti 40 s) from LT-202 to XV-201, output 0 to 100 % with condit
 
 ## Electrical — `sim/models/electrical.ts`
 
-Balanced three-phase bus. `S = √(P² + Q²)`, `I = S / (√3 · V)`. Transformer 250 kVA, 4 % impedance, regulation drop proportional to loading. Transformer thermal accumulator with τ = 120 s; CB-01 trips at 115 %, and may be reset below 80 %. A grid failure de-energizes the bus; motors drop out and coast down.
+Balanced three-phase bus, fed from TX-01 through CB-01 or from G-01 through ATS-01. `S = √(P² + Q²)`, `I = S / (√3 · V)`. Transformer 250 kVA, 4 % impedance, regulation drop proportional to loading. Transformer thermal accumulator with τ = 120 s; CB-01 trips at 115 %, and may be reset below 80 %. A grid failure de-energizes the bus; motors drop out and coast down.
+
+## Thermal process TK-301 — `sim/models/thermal.ts`
+
+Lumped, well-mixed jacketed vessel:
+
+`C · dT/dt = Q_heater + Q_process − Q_cooling − UA_loss · (T − T_amb)`, with `Q_cooling = UA_jacket · (T − T_cw) · valve · √(flow)`.
+
+| Parameter                      | Value                                          |
+| ------------------------------ | ---------------------------------------------- |
+| Thermal capacity C             | 600 kJ/K (≈ 145 L water, reduced for training) |
+| Heater H-301                   | 18 kW, thyristor controlled                    |
+| Process heat while AG-301 runs | 20 kW (+25 kW with the OVERTEMPERATURE fault)  |
+| UA loss / UA jacket            | 0.05 kW/K / 1.2 kW/K                           |
+| TT-301                         | first-order lag 4 s                            |
+
+TIC-301 is a split-range PI (Kp 8 %/K, Ti 200 s): output 0–50 % opens TCV-301 (100 % open at 0), 50–100 % drives the heater, with no overlap. In normal operation the process is exothermic, so the loop cools. A BAD TT-301 holds the output. TSHH-301 (independent, 80 °C, resets below 70 °C) stops AG-301 and locks out the heater. AG-301 needs T < 70 °C and cooling water flow to start.
+
+## Utilities — `sim/models/utilities.ts`
+
+**Compressed air.** Isothermal receiver: `dP/dt = P_atm · (Q_in − Q_out) / V`, V = 1 m³. C-401 delivers 1.2 Nm³/min loaded; it loads below 6.5 bar g and unloads above 7.5 bar g (7.5 kW loaded, 2.4 kW unloaded). Demand 0.55 Nm³/min at 7 bar, proportional to absolute pressure (orifice behaviour); AIR_LEAK adds 0.6 Nm³/min. DV-101 cannot stroke below 4.0 bar g. Without cooling water the compressor trips on discharge temperature after 60 s loaded.
+
+**Cooling water.** P-401 (30 m³/h, 3 kW) with a 3 s flow lag. Tower supply temperature relaxes (τ 90 s) toward `T_wb + 3 + duty / capacity`, wet bulb 20 °C, capacity 5 kW/K with the CT-401 fan and 1.5 kW/K without. Return temperature from `ΔT = Q / (ṁ · cp)`. Duty = jacket duty + 5 kW aftercooler while the compressor is loaded.
+
+**Standby generator G-01 and ATS-01.** 150 kVA, 0.8 PF diesel set. In AUTO, the ATS sends a start signal 2 s after the utility is lost (sensed at the TX-01 secondary, so a CB-01 protection trip does not start the set). Each crank attempt takes 5 s (3 attempts), then 4 s to reach rated voltage and frequency; the ATS transfers 2 s later. It returns to the utility after 10 s of healthy supply and the set cools down for 30 s. Output: `V = 1 − 0.03 · load`, `f = 50 − 0.3 · load` (pu load). Fuel use `0.02 · P_rated + 0.24 · P` L/h, 500 L tank. Overload above 110 % for 5 s trips the generator breaker; a bus short circuit trips it at once. Process motors stay stopped after a transfer; utility drives (P-401, CT-401, C-401) restart by themselves 5 s after the supply returns.
+
+## Historian — `sim/engine/historian.ts`
+
+Runs in the worker. One sample per simulated second (none while PLC comms are lost), aggregated to min / average / max in 10 s buckets (kept 24 h) and 2 min buckets (kept 7 days), stored in IndexedDB per simulation run.
 
 ## Interlocks and permissives
 

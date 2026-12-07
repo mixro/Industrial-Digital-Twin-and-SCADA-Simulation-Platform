@@ -178,3 +178,54 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
 export function EmptyState({ children }: { children: ReactNode }) {
   return <div className="rounded-md border border-dashed border-line-2 p-6 text-center text-[13px] text-muted">{children}</div>;
 }
+
+/** General modal dialog (native <dialog>: focus trap, Escape to close). */
+export function Modal({ open, title, onClose, children, footer, wide }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal?.();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      className={`m-auto w-[95vw] ${wide ? 'max-w-3xl' : 'max-w-lg'} rounded-lg border border-line-2 bg-panel p-0 text-ink backdrop:bg-black/60`}
+    >
+      {open && (
+        <div className="flex max-h-[85vh] flex-col">
+          <div className="flex items-center justify-between border-b border-line px-5 py-3">
+            <h2 className="text-base font-semibold">{title}</h2>
+            <CloseButton onClick={onClose} />
+          </div>
+          <div className="overflow-y-auto px-5 py-4">{children}</div>
+          {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+/** Labelled form field with an optional validation message. */
+export function Field({ label, error, children, hint }: { label: string; error?: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1 text-xs">
+      <span className="text-muted">{label}</span>
+      {children}
+      {hint && !error && <span className="text-[11px] text-faint">{hint}</span>}
+      {error && (
+        <span role="alert" className="text-[11px] text-fault">
+          {error}
+        </span>
+      )}
+    </label>
+  );
+}
+
+export const inputClass = 'rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-xs text-ink disabled:opacity-60';

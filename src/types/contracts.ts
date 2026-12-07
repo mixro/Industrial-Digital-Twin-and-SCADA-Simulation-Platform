@@ -75,7 +75,16 @@ export type EquipmentType =
   | 'sensor'
   | 'diverter'
   | 'controller'
-  | 'load';
+  | 'load'
+  | 'vessel'
+  | 'heater'
+  | 'agitator'
+  | 'generator'
+  | 'ats'
+  | 'compressor'
+  | 'receiver'
+  | 'cooling_tower'
+  | 'fan';
 
 export interface RatedValue {
   value: number;
@@ -116,6 +125,8 @@ export type CommandType =
   | 'SET_SPEED'
   | 'SET_VALVE_POSITION'
   | 'SET_LEVEL_SETPOINT'
+  | 'SET_SETPOINT'
+  | 'SET_OUTPUT'
   | 'SET_MODE'
   | 'SET_LOAD'
   | 'SET_SORTING'
@@ -124,7 +135,8 @@ export type CommandType =
   | 'INJECT_FAULT'
   | 'CLEAR_FAULT'
   | 'ACK_ALARM'
-  | 'ACK_ALL';
+  | 'ACK_ALL'
+  | 'SET_ALARM_LIMIT';
 
 export interface Command {
   id: string;
@@ -165,7 +177,14 @@ export type FaultType =
   | 'CONVEYOR_JAM'
   | 'SENSOR_STUCK_ON'
   | 'SENSOR_STUCK_OFF'
-  | 'ACTUATOR_FAILURE';
+  | 'ACTUATOR_FAILURE'
+  | 'OVERTEMPERATURE'
+  | 'COOLING_FAILURE'
+  | 'HEATER_FAILURE'
+  | 'GENERATOR_FAIL_TO_START'
+  | 'COMPRESSOR_FAILURE'
+  | 'AIR_LEAK'
+  | 'FAN_FAILURE';
 
 export type AlarmPriority = 'Critical' | 'High' | 'Medium' | 'Low';
 export type AlarmState = 'ACTIVE_UNACK' | 'ACTIVE_ACK' | 'CLEARED_UNACK' | 'CLEARED_ACK';
@@ -245,4 +264,6 @@ export interface PlantSnapshot {
   kpis: PlantKpis;
   scenario: ScenarioRunState | null;
   plcOnline: boolean;
+  /** Alarm thresholds changed from their engineered defaults, keyed by alarm definition key. */
+  alarmLimits: Record<string, number>;
 }

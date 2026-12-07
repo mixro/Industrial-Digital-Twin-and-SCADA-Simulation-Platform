@@ -173,3 +173,101 @@ export function LineControls() {
     </div>
   );
 }
+
+/** Start / stop / reset for a fixed-speed auxiliary drive (agitator, utility pump, compressor, fan). */
+export function AuxDriveControls({ id, startLabel = 'Start', stopLabel = 'Stop' }: { id: string; startLabel?: string; stopLabel?: string }) {
+  const perm = usePermissions();
+  const st = useEquipment(id)?.state;
+  const on = st === 'RUNNING' || st === 'STARTING';
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <StatusBadge state={st} size="sm" />
+      <CommandButton target={id} type="START" tone="go" size="sm" disabled={!perm.operate || on}>
+        {startLabel}
+      </CommandButton>
+      <CommandButton target={id} type="STOP" tone="stop" size="sm" disabled={!perm.operate || !on}>
+        {stopLabel}
+      </CommandButton>
+      <CommandButton target={id} type="RESET" tone="warn" size="sm" disabled={!perm.operate || !(st === 'TRIPPED' || st === 'FAULTED')}>
+        Reset
+      </CommandButton>
+    </div>
+  );
+}
+
+/** TIC-301 split-range temperature controller. */
+export function TemperatureControlFaceplate() {
+  const perm = usePermissions();
+  const tic = useEquipment('TIC-301');
+  const sp = useMeasurement('TIC301_SP');
+  const out = useMeasurement('TIC301_OUT');
+  const send = usePlant((s) => s.send);
+  const auto = tic?.mode === 'AUTO';
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge state={tic?.state} />
+        <CommandButton target="TIC-301" type="SET_MODE" value={auto ? 'MANUAL' : 'AUTO'} size="sm" disabled={!perm.operate}>
+          Switch to {auto ? 'MANUAL' : 'AUTO'}
+        </CommandButton>
+      </div>
+      <SetpointInput label="TK-301 temperature setpoint" value={Number(sp?.value ?? 60)} min={30} max={75} unit="°C" disabled={!perm.operate} onApply={(v) => void send('TIC-301', 'SET_SETPOINT', v)} />
+      <SetpointInput
+        label={`Controller output${auto ? ' (MANUAL only)' : ''}`}
+        value={Number(out?.value ?? 0)}
+        min={0}
+        max={100}
+        unit="%"
+        disabled={!perm.operate || auto}
+        onApply={(v) => void send('TIC-301', 'SET_OUTPUT', v)}
+      />
+      <p className="text-[11px] leading-relaxed text-faint">Split range: 0–50 % opens TCV-301 (fully open at 0 %), 50–100 % drives heater H-301. PI, Kp 8 %/K, Ti 200 s.</p>
+    </div>
+  );
+}
+
+/** Standby generator and transfer switch. */
+export function GeneratorControls() {
+  const perm = usePermissions();
+  const g = useEquipment('G-01');
+  const ats = useEquipment('ATS-01');
+  const fuel = useMeasurement('G01_FUEL');
+  const send = usePlant((s) => s.send);
+  const st = g?.state;
+  const auto = ats?.mode === 'AUTO';
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge state={st} />
+        <CommandButton target="G-01" type="START" tone="go" size="sm" disabled={!perm.operate || st !== 'STANDBY'}>
+          Test run
+        </CommandButton>
+        <CommandButton target="G-01" type="STOP" tone="stop" size="sm" disabled={!perm.operate || st === 'STANDBY' || st === 'FAILED' || st === 'COOLDOWN'}>
+          Stop
+        </CommandButton>
+        <CommandButton target="G-01" type="RESET" tone="warn" size="sm" disabled={!perm.operate || st !== 'FAILED'}>
+          Reset
+        </CommandButton>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        <span>
+          ATS-01 <b className="text-ink">{ats?.state}</b> · mode {ats?.mode}
+        </span>
+        <CommandButton
+          target="ATS-01"
+          type="SET_MODE"
+          value={auto ? 'MANUAL' : 'AUTO'}
+          size="sm"
+          disabled={!perm.operate}
+          confirm={auto ? { title: 'Set ATS-01 to MANUAL?', body: 'The generator will no longer start by itself when the utility fails.' } : undefined}
+        >
+          Set {auto ? 'MANUAL' : 'AUTO'}
+        </CommandButton>
+      </div>
+      <SetpointInput label="Log a fuel delivery (tank level after filling)" value={Math.round(Number(fuel?.value ?? 0))} min={0} max={100} unit="%" disabled={!perm.operate} onApply={(v) => void send('G-01', 'SET_OUTPUT', v)} />
+      <p className="text-[11px] leading-relaxed text-faint">
+        AUTO: start 2 s after the utility fails, 5 s crank (3 attempts), transfer 2 s after rated output, return to utility after 10 s of healthy supply, then 30 s cool-down.
+      </p>
+    </div>
+  );
+}

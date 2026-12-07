@@ -4,6 +4,8 @@ import type { PumpParams } from '../models/pump';
 import type { TankParams } from '../models/tank';
 import type { ConveyorParams } from '../models/conveyor';
 import type { PidParams } from '../control/pid';
+import type { VesselParams } from '../models/thermal';
+import type { AirParams, CoolingParams, GeneratorParams } from '../models/utilities';
 
 /**
  * Plant definition for the initial demonstration facility (requirements section 18).
@@ -15,7 +17,7 @@ export const NOMINAL_F = 50; // Hz
 export const TX_KVA = 250; // kVA, 11 / 0.4 kV
 export const TX_IMPEDANCE_PU = 0.04;
 export const TX_THERMAL_TAU = 120; // s, accelerated for training
-export const AUX_LOAD_KW = 42; // lighting, HVAC, IT (kW)
+export const AUX_LOAD_KW = 30; // lighting, HVAC, IT (kW)
 export const AUX_LOAD_PF = 0.9;
 export const LOAD_BANK_KW = 230; // simulated extra load used by the transformer overload scenario
 export const VFD_INPUT_PF = 0.95;
@@ -96,6 +98,56 @@ export const CONVEYOR_PER_PRODUCT_PU = 0.012;
 export const REJECT_PROBABILITY = 0.04;
 export const DEFAULT_SEED = 4217;
 
+// ------------------------------------------------------------------ thermal process
+
+export const TK301: VesselParams = {
+  capacityKjPerK: 600, // ≈ 145 L of water; reduced for training (a production vessel is far larger)
+  heaterKw: 18,
+  processKw: 20,
+  uaLossKwPerK: 0.05,
+  uaJacketKwPerK: 1.2,
+  ambientC: 22,
+};
+export const TIC301: PidParams = { kp: 8, ti: 200, td: 0, outMin: 0, outMax: 100 };
+export const TT301_TAU = 4; // s sensor lag
+export const TSHH301_C = 80; // independent high-high temperature switch
+export const TSHH301_RESET_C = 70; // AG-301 may restart below this
+export const OVERTEMP_EXTRA_KW = 25; // abstracted runaway heat for the OVERTEMPERATURE fault
+export const AG301_KW = 5.5;
+
+// ------------------------------------------------------------------ utilities
+
+export const AIR: AirParams = {
+  receiverM3: 1.0,
+  compressorNm3Min: 1.2,
+  demandNm3Min: 0.55,
+  loadBarG: 6.5,
+  unloadBarG: 7.5,
+  loadedKw: 7.5,
+  unloadedKw: 2.4,
+};
+export const AIR_LEAK_NM3MIN = 0.6;
+export const DV101_MIN_AIR_BAR = 4.0; // the diverter cylinder cannot stroke below this
+export const COMPRESSOR_AFTERCOOLER_KW = 5; // heat into the cooling water while loaded
+
+export const CW: CoolingParams = { designFlowM3h: 30, wetBulbC: 20, towerKwPerKFan: 5, towerKwPerKNatural: 1.5, tau: 90 };
+export const P401_KW = 3;
+export const CT401_KW = 4;
+
+export const G01: GeneratorParams = {
+  ratedKva: 150,
+  ratedPf: 0.8,
+  startDelay: 2,
+  crankTime: 5,
+  maxCrankAttempts: 3,
+  rampTime: 4,
+  transferDelay: 2,
+  retransferDelay: 10,
+  cooldownTime: 30,
+  fuelTankL: 500,
+  overloadTripPct: 110,
+};
+
 export const EQUIPMENT: EquipmentDef[] = [
   { id: 'GRID-01', name: 'Utility grid incomer', type: 'grid', department: 'electrical', location: 'Substation', description: '11 kV utility supply', dependsOn: [], ratings: { voltage: { value: 11, unit: 'kV' }, frequency: { value: 50, unit: 'Hz' } }, modelSource: 'Ideal source with fault overrides' },
   { id: 'TX-01', name: 'Main transformer', type: 'transformer', department: 'electrical', location: 'Substation', description: '11 / 0.4 kV Dyn11', dependsOn: ['GRID-01'], ratings: { power: { value: TX_KVA, unit: 'kVA' }, impedance: { value: 4, unit: '%' } }, modelSource: 'Regulation + thermal accumulator' },
@@ -114,8 +166,19 @@ export const EQUIPMENT: EquipmentDef[] = [
   { id: 'LIC-202', name: 'T-202 level controller', type: 'controller', department: 'instrumentation', location: 'PLC-01', description: 'PI loop: LT-202 → XV-201', dependsOn: ['PLC-01'], ratings: {}, modelSource: 'Discrete PI with anti-windup' },
   { id: 'CV-101', name: 'Line 1 conveyor', type: 'conveyor', department: 'production', location: 'Line 1', description: '6 m belt conveyor', dependsOn: ['M-101'], ratings: { speed: { value: 0.5, unit: 'm/s' }, length: { value: 6, unit: 'm' } }, modelSource: 'Discrete product transport' },
   { id: 'PE-101', name: 'Inspection photo-eye', type: 'sensor', department: 'production', location: 'CV-101 @ 2.5 m', description: 'Product detect', dependsOn: [], ratings: {}, modelSource: 'Position-based detection' },
-  { id: 'DV-101', name: 'Reject diverter', type: 'diverter', department: 'production', location: 'CV-101 @ 4.0 m', description: 'Removes rejects when sorting is on', dependsOn: [], ratings: {}, modelSource: 'Position-based' },
+  { id: 'DV-101', name: 'Reject diverter', type: 'diverter', department: 'production', location: 'CV-101 @ 4.0 m', description: 'Pneumatic; removes rejects when sorting is on', dependsOn: ['R-401'], ratings: {}, modelSource: 'Position-based' },
   { id: 'PE-102', name: 'Outfeed counter photo-eye', type: 'sensor', department: 'production', location: 'CV-101 @ 5.4 m', description: 'Counts good products', dependsOn: [], ratings: {}, modelSource: 'Position-based detection' },
+  { id: 'TK-301', name: 'Heated process vessel', type: 'vessel', department: 'thermal', location: 'Process area', description: 'Jacketed, agitated vessel held at 60 °C by TIC-301', dependsOn: [], ratings: { volume: { value: 150, unit: 'L' }, designTemp: { value: 95, unit: '°C' } }, modelSource: 'Lumped heat balance' },
+  { id: 'H-301', name: 'Immersion heater', type: 'heater', department: 'thermal', location: 'TK-301', description: 'Thyristor-controlled electric heater', dependsOn: ['MCC-01'], ratings: { power: { value: TK301.heaterKw, unit: 'kW' } }, modelSource: 'Proportional power, resistive load' },
+  { id: 'TCV-301', name: 'Jacket cooling valve', type: 'valve', department: 'thermal', location: 'TK-301', description: 'Cooling water to the jacket, positioned by TIC-301', dependsOn: ['P-401'], ratings: { kvs: { value: 100, unit: '%' } }, modelSource: 'Linear jacket duty' },
+  { id: 'TIC-301', name: 'Vessel temperature controller', type: 'controller', department: 'thermal', location: 'PLC-01', description: 'Split-range PI: TT-301 → TCV-301 (0–50 %) and H-301 (50–100 %)', dependsOn: ['PLC-01'], ratings: {}, modelSource: 'Discrete PI with anti-windup' },
+  { id: 'AG-301', name: 'Vessel agitator', type: 'agitator', department: 'thermal', location: 'TK-301', description: 'Runs the process; releases process heat while running', dependsOn: ['MCC-01', 'P-401'], ratings: { power: { value: AG301_KW, unit: 'kW' } }, modelSource: 'On/off drive, start permissives' },
+  { id: 'G-01', name: 'Standby diesel generator', type: 'generator', department: 'utilities', location: 'Generator house', description: 'Starts on utility failure and supplies BUS-01 through ATS-01', dependsOn: [], ratings: { power: { value: G01.ratedKva, unit: 'kVA' }, voltage: { value: 400, unit: 'V' } }, modelSource: 'Start sequence, droop, fuel use' },
+  { id: 'ATS-01', name: 'Automatic transfer switch', type: 'ats', department: 'utilities', location: 'Main switchboard', description: 'Selects utility (via TX-01 and CB-01) or G-01 for BUS-01', dependsOn: [], ratings: { current: { value: 250, unit: 'A' } }, modelSource: 'Timed transfer logic' },
+  { id: 'C-401', name: 'Air compressor', type: 'compressor', department: 'utilities', location: 'Compressor room', description: 'Rotary screw, load/unload control', dependsOn: ['MCC-01'], ratings: { power: { value: AIR.loadedKw, unit: 'kW' }, fad: { value: AIR.compressorNm3Min, unit: 'Nm³/min' } }, modelSource: 'Load/unload hysteresis' },
+  { id: 'R-401', name: 'Air receiver', type: 'receiver', department: 'utilities', location: 'Compressor room', description: 'Instrument and actuator air, feeds DV-101', dependsOn: ['C-401'], ratings: { volume: { value: AIR.receiverM3, unit: 'm³' }, pressure: { value: 10, unit: 'bar g' } }, modelSource: 'Isothermal receiver mass balance' },
+  { id: 'P-401', name: 'Cooling water pump', type: 'pump', department: 'utilities', location: 'Cooling plant', description: 'Circulates cooling water to TK-301 and C-401', dependsOn: ['MCC-01'], ratings: { flow: { value: CW.designFlowM3h, unit: 'm³/h' }, power: { value: P401_KW, unit: 'kW' } }, modelSource: 'On/off with flow lag' },
+  { id: 'CT-401', name: 'Cooling tower', type: 'cooling_tower', department: 'utilities', location: 'Cooling plant', description: 'Induced-draught tower with one fan', dependsOn: ['P-401'], ratings: { power: { value: CT401_KW, unit: 'kW' } }, modelSource: 'Approach to wet bulb' },
   { id: 'PLC-01', name: 'Virtual PLC', type: 'controller', department: 'instrumentation', location: 'Control room', description: 'Runs interlocks and control loops', dependsOn: ['BUS-01'], ratings: { scan: { value: 100, unit: 'ms' } }, modelSource: 'In-engine logic' },
 ];
 

@@ -4,6 +4,8 @@ import type { ControlResult, PlantDataSource, SimControl } from '@/services/data
 import { saveAlarms, saveEvents, saveRun, type ScenarioRun } from '@/services/persistence/historyDb';
 import { SCENARIO_BY_ID } from '@sim/scenarios/scenarios';
 import { TAG_DEFS } from '@sim/plant/tags';
+import { useRegistry } from './registryStore';
+import { recordBucket } from '@/services/persistence/trendDb';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'stale' | 'disconnected';
 
@@ -32,6 +34,8 @@ interface PlantStore {
   selected: string | null;
   activeRun: ScenarioRun | null;
   runsVersion: number;
+  /** Historian run number of the live simulation (increases on every reset). */
+  run: number;
 
   init(source: PlantDataSource): void;
   send(target: string, type: CommandType, value?: Command['value']): Promise<CommandResult>;
@@ -70,11 +74,19 @@ export const usePlant = create<PlantStore>((set, get) => ({
   selected: null,
   activeRun: null,
   runsVersion: 0,
+  run: 0,
 
   init(source) {
     if (get().source) return;
     set({ source });
-    source.connect((snap) => onSnapshot(snap));
+    source.connect(
+      (snap) => onSnapshot(snap),
+      (run, tier, bucket) => {
+        recordBucket(run, tier, bucket);
+        if (run !== get().run) set({ run });
+      },
+    );
+    source.configure({ alarmLimits: useRegistry.getState().alarmLimits });
     setInterval(() => {
       const { lastUpdateWall, snapshot, status } = get();
       const age = Date.now() - lastUpdateWall;
@@ -204,11 +216,11 @@ export const useEquipment = (id: string) => usePlant((s) => s.snapshot?.equipmen
 export const useUser = () => usePlant((s) => s.user);
 export const useIsStale = () => usePlant((s) => s.status !== 'connected');
 
-const PERMS: Record<Role, { operate: boolean; engineer: boolean }> = {
-  Viewer: { operate: false, engineer: false },
-  Operator: { operate: true, engineer: false },
-  'Simulation Engineer': { operate: true, engineer: true },
-  Administrator: { operate: true, engineer: true },
+const PERMS: Record<Role, { operate: boolean; engineer: boolean; admin: boolean }> = {
+  Viewer: { operate: false, engineer: false, admin: false },
+  Operator: { operate: true, engineer: false, admin: false },
+  'Simulation Engineer': { operate: true, engineer: true, admin: false },
+  Administrator: { operate: true, engineer: true, admin: true },
 };
 /** UI hint only: the engine enforces permissions and rejects with a reason. */
 export const usePermissions = () => PERMS[usePlant((s) => s.user.role)];

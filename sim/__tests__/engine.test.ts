@@ -85,15 +85,119 @@ describe('demo: motor overload and recovery', () => {
 });
 
 describe('electrical', () => {
-  it('grid failure de-energizes the bus and drops both motors', () => {
+  it('grid failure with ATS in MANUAL de-energizes the bus and drops both motors', () => {
     const e = new PlantEngine();
+    expect(e.command(cmd('ATS-01', 'SET_MODE', 'MANUAL')).accepted).toBe(true);
     e.command(cmd('GRID-01', 'INJECT_FAULT', 'GRID_FAILURE', 'Simulation Engineer'));
     run(e, 60);
     expect(e.s.bus.energized).toBe(false);
+    expect(e.s.gen.state).toBe('STANDBY');
     expect(['STOPPING', 'STOPPED', 'FAULTED', 'TRIPPED']).toContain(e.s.m101.state);
     expect(e.s.m201.state === 'RUNNING' || e.s.m201.state === 'STARTING').toBe(false);
     expect(alarm(e, 'BUS-01.DEENERGIZED')).toBeDefined();
     expect(e.command(cmd('P-201', 'START')).reason).toMatch(/not energized/);
+  });
+
+  it('standby generator picks up the bus and hands it back when the utility returns', () => {
+    const e = new PlantEngine();
+    e.command(cmd('GRID-01', 'INJECT_FAULT', 'GRID_FAILURE', 'Simulation Engineer'));
+    run(e, 1);
+    expect(e.s.bus.energized).toBe(false);
+    expect(runUntil(e, () => e.s.ats.source === 'GENERATOR', 30)).toBe(true);
+    expect(e.s.t).toBeGreaterThan(8); // start delay + crank + ramp + transfer delay
+    expect(e.s.bus.energized).toBe(true);
+    // Process motors stay stopped; utilities restart on their own.
+    run(e, 15);
+    expect(e.s.m101.state).toBe('STOPPED');
+    expect(e.s.p401.state).toBe('RUNNING');
+    expect(e.s.gen.loadPct).toBeGreaterThan(10);
+    expect(e.s.gen.loadPct).toBeLessThan(100);
+    expect(alarm(e, 'G-01.ON_LOAD')).toBeDefined();
+    e.command(cmd('GRID-01', 'CLEAR_FAULT', 'GRID_FAILURE', 'Simulation Engineer'));
+    expect(runUntil(e, () => e.s.ats.source === 'UTILITY', 30)).toBe(true);
+    expect(e.s.gen.state).toBe('COOLDOWN');
+    expect(runUntil(e, () => e.s.gen.state === 'STANDBY', 60)).toBe(true);
+  });
+
+  it('a generator that fails to start leaves the plant dark and raises an alarm', () => {
+    const e = new PlantEngine();
+    e.command(cmd('G-01', 'INJECT_FAULT', 'GENERATOR_FAIL_TO_START', 'Simulation Engineer'));
+    e.command(cmd('GRID-01', 'INJECT_FAULT', 'GRID_FAILURE', 'Simulation Engineer'));
+    expect(runUntil(e, () => e.s.gen.state === 'FAILED', 40)).toBe(true);
+    expect(e.s.bus.energized).toBe(false);
+    expect(alarm(e, 'G-01.FAILED')).toBeDefined();
+    expect(e.command(cmd('G-01', 'RESET')).accepted).toBe(false);
+  });
+});
+
+describe('thermal process', () => {
+  it('holds TK-301 at its setpoint', () => {
+    const e = new PlantEngine();
+    run(e, 300);
+    expect(e.s.tk301.tempC).toBeCloseTo(60, 0);
+    expect(e.s.tcv301.pos).toBeGreaterThan(10); // the process is exothermic, so the loop is cooling
+    expect(e.s.h301.pct).toBe(0);
+  });
+
+  it('demo: cooling failure raises the temperature until TSHH-301 stops the agitator', () => {
+    const e = new PlantEngine();
+    expect(e.control({ kind: 'START_SCENARIO', scenarioId: 'cooling-failure' }, users['Simulation Engineer']).accepted).toBe(true);
+    run(e, 30);
+    expect(e.s.p401.state).toBe('TRIPPED');
+    expect(alarm(e, 'P-401.NO_FLOW')).toBeDefined();
+    expect(runUntil(e, () => alarm(e, 'TK-301.TEMP_HIGH') !== undefined, 900)).toBe(true);
+    expect(e.s.tcv301.pos).toBeGreaterThan(95); // controller asks for full cooling
+    expect(runUntil(e, () => e.s.tk301.tshh, 900)).toBe(true);
+    run(e, 10);
+    expect(e.s.ag301.state).toBe('STOPPED');
+    expect(e.s.h301.pct).toBe(0);
+    // Restart is refused while hot and without cooling water.
+    expect(e.command(cmd('AG-301', 'START')).accepted).toBe(false);
+    const peak = e.s.tk301.tempC;
+    run(e, 120);
+    expect(e.s.tk301.tempC).toBeLessThan(peak + 0.5);
+  });
+
+  it('heats with H-301 when the process is stopped, and holds output on a bad sensor', () => {
+    const e = new PlantEngine();
+    e.command(cmd('AG-301', 'STOP'));
+    run(e, 600);
+    expect(e.s.h301.pct).toBeGreaterThan(0);
+    expect(e.s.tk301.tempC).toBeCloseTo(60, 0);
+    const out = e.s.tic301.pid.output;
+    e.command(cmd('TT-301', 'INJECT_FAULT', 'SENSOR_FAIL_HIGH', 'Simulation Engineer'));
+    run(e, 30);
+    expect(e.s.tt301.quality).toBe('BAD');
+    expect(e.s.tic301.pid.output).toBeCloseTo(out, 5);
+    expect(e.command(cmd('TIC-301', 'SET_MODE', 'MANUAL')).accepted).toBe(true);
+    expect(e.command(cmd('TIC-301', 'SET_MODE', 'AUTO')).accepted).toBe(false);
+  });
+});
+
+describe('utilities', () => {
+  it('the compressor cycles between load and unload pressures', () => {
+    const e = new PlantEngine();
+    let min = 99;
+    let max = 0;
+    for (let i = 0; i < 4000; i++) {
+      e.step(DT);
+      min = Math.min(min, e.s.air.pressBarG);
+      max = Math.max(max, e.s.air.pressBarG);
+    }
+    expect(min).toBeGreaterThan(6.3);
+    expect(max).toBeLessThan(7.7);
+    expect(max - min).toBeGreaterThan(0.8);
+  });
+
+  it('losing instrument air stops reject sorting at DV-101', () => {
+    const e = new PlantEngine();
+    e.command(cmd('C-401', 'INJECT_FAULT', 'COMPRESSOR_FAILURE', 'Simulation Engineer'));
+    expect(runUntil(e, () => e.s.air.pressBarG < 4, 900)).toBe(true);
+    run(e, 5);
+    expect(alarm(e, 'R-401.LOW_LOW_PRESSURE')).toBeDefined();
+    const rejected = e.s.conveyor.rejected;
+    run(e, 300);
+    expect(e.s.conveyor.rejected).toBe(rejected);
   });
 });
 
@@ -178,5 +282,26 @@ describe('permissions and interlocks', () => {
     expect(e.s.lt202.value).toBeLessThan(90); // LT-202 never saw it
     expect(alarm(e, 'T-202.HIGH_HIGH')).toBeDefined();
     expect(e.s.events.some((ev) => /LSHH-202/.test(ev.message))).toBe(true);
+  });
+});
+
+describe('alarm limits', () => {
+  it('only an Administrator can change a limit, within ±50 %, and it takes effect', () => {
+    const e = new PlantEngine();
+    expect(e.command(cmd('TK-301.TEMP_HIGH', 'SET_ALARM_LIMIT', 58, 'Simulation Engineer')).accepted).toBe(false);
+    expect(e.command(cmd('TK-301.TEMP_HIGH', 'SET_ALARM_LIMIT', 200, 'Administrator')).reason).toMatch(/limit must be/);
+    expect(e.command(cmd('TK-301.TEMP_HIGH_HIGH', 'SET_ALARM_LIMIT', 50, 'Administrator')).reason).toMatch(/no adjustable/);
+    expect(e.command(cmd('TK-301.TEMP_HIGH', 'SET_ALARM_LIMIT', 58, 'Administrator')).accepted).toBe(true);
+    run(e, 10);
+    expect(alarm(e, 'TK-301.TEMP_HIGH')).toBeDefined(); // vessel runs at 60 °C
+    expect(e.snapshot().alarmLimits['TK-301.TEMP_HIGH']).toBe(58);
+    expect(e.command(cmd('TK-301.TEMP_HIGH', 'SET_ALARM_LIMIT', undefined, 'Administrator')).accepted).toBe(true);
+    expect(e.snapshot().alarmLimits).toEqual({});
+  });
+
+  it('loads saved limits and drops invalid ones', () => {
+    const e = new PlantEngine();
+    e.loadAlarmLimits({ 'R-401.LOW_PRESSURE': 6, 'R-401.LOW_LOW_PRESSURE': 99, 'NOPE.X': 1 });
+    expect(e.snapshot().alarmLimits).toEqual({ 'R-401.LOW_PRESSURE': 6 });
   });
 });

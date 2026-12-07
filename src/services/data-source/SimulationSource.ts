@@ -1,7 +1,7 @@
 import type { Command, CommandResult, PlantSnapshot, UserContext } from '@/types/contracts';
 import type { FromEngine, ToEngine } from '@sim/engine/protocol';
 import { EngineRunner } from '@sim/engine/runner';
-import type { ControlResult, PlantDataSource, SimControl } from './PlantDataSource';
+import type { ControlResult, HistoryListener, PlantDataSource, SimControl } from './PlantDataSource';
 
 interface Port {
   send(m: ToEngine): void;
@@ -13,6 +13,7 @@ export class SimulationSource implements PlantDataSource {
   readonly kind = 'SIMULATION' as const;
   private port: Port | null = null;
   private onSnapshot: (s: PlantSnapshot) => void = () => {};
+  private onHistory: HistoryListener = () => {};
   private pendingCommands = new Map<string, (r: CommandResult) => void>();
   private pendingControls = new Map<string, (r: ControlResult) => void>();
   private seq = 0;
@@ -22,8 +23,9 @@ export class SimulationSource implements PlantDataSource {
     this.useWorker = opts.useWorker ?? typeof Worker !== 'undefined';
   }
 
-  connect(onSnapshot: (s: PlantSnapshot) => void) {
+  connect(onSnapshot: (s: PlantSnapshot) => void, onHistory?: HistoryListener) {
     this.onSnapshot = onSnapshot;
+    if (onHistory) this.onHistory = onHistory;
     const receive = (m: FromEngine) => this.receive(m);
     if (this.useWorker) {
       const worker = new Worker(new URL('../../../sim/engine/worker.ts', import.meta.url), { type: 'module' });
@@ -38,6 +40,7 @@ export class SimulationSource implements PlantDataSource {
 
   private receive(m: FromEngine) {
     if (m.kind === 'snapshot') this.onSnapshot(m.snapshot);
+    else if (m.kind === 'history') this.onHistory(m.run, m.tier, m.bucket);
     else if (m.kind === 'commandResult') {
       this.pendingCommands.get(m.result.commandId)?.(m.result);
       this.pendingCommands.delete(m.result.commandId);
@@ -65,6 +68,10 @@ export class SimulationSource implements PlantDataSource {
       this.pendingControls.set(requestId, resolve);
       this.port.send({ kind: 'control', requestId, control, user });
     });
+  }
+
+  configure(cfg: { alarmLimits: Record<string, number> }) {
+    this.port?.send({ kind: 'configure', alarmLimits: cfg.alarmLimits });
   }
 
   disconnect() {

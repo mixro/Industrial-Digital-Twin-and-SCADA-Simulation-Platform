@@ -13,6 +13,8 @@ const OPERATOR: CommandType[] = [
   'SET_SPEED',
   'SET_VALVE_POSITION',
   'SET_LEVEL_SETPOINT',
+  'SET_SETPOINT',
+  'SET_OUTPUT',
   'SET_MODE',
   'SET_SORTING',
   'RESET_COUNTERS',
@@ -21,12 +23,13 @@ const OPERATOR: CommandType[] = [
   'ACK_ALL',
 ];
 const ENGINEER: CommandType[] = [...OPERATOR, 'SET_LOAD', 'INJECT_FAULT', 'CLEAR_FAULT'];
+const ADMIN: CommandType[] = [...ENGINEER, 'SET_ALARM_LIMIT'];
 
 export const PERMISSIONS: Record<Role, CommandType[]> = {
   Viewer: [],
   Operator: OPERATOR,
   'Simulation Engineer': ENGINEER,
-  Administrator: ENGINEER,
+  Administrator: ADMIN,
 };
 
 /** Simulation-control actions (pause, speed, reset, scenarios) need at least this role. */

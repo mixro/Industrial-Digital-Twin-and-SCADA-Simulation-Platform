@@ -1,6 +1,6 @@
 import type { TagDef } from '../../src/types/contracts';
 import type { PlantState } from '../engine/state';
-import { TANK, M101, M201 } from './config';
+import { TANK, M101, M201, G01, TK301 } from './config';
 import { levelPct } from '../models/tank';
 import { syncSpeed } from '../models/motor';
 
@@ -109,6 +109,39 @@ const DEFS: Def[] = [
   d('PE102', 'PE-102', 'detect', 'Outfeed photo-eye', (s) => s.conveyor.pe102),
   d('CV101_ESTOP', 'CV-101', 'estop', 'Line emergency stop active', (s) => s.conveyor.estop),
   d('DV101_SORT', 'DV-101', 'sorting_enabled', 'Sorting enabled', (s) => s.conveyor.sortingEnabled, 'DO'),
+
+  // Thermal process
+  a('TT301_TEMP', 'TK-301', 'temperature', 'TK-301 temperature (TT-301)', '°C', 1, 0, 150, 'measured', (s) => s.tt301.value),
+  a('TK301_TEMP_TRUE', 'TK-301', 'temperature_actual', 'TK-301 actual temperature (model)', '°C', 1, 0, 150, 'calculated', (s) => s.tk301.tempC),
+  a('TK301_RATE', 'TK-301', 'rate_of_change', 'Temperature rate of change', 'K/min', 2, -10, 10, 'calculated', (s) => s.tk301.ratePerMin),
+  a('TK301_QPROC', 'TK-301', 'process_heat', 'Process heat released', 'kW', 1, 0, 60, 'estimated', (s) => s.tk301.qProcess),
+  a('TK301_QCOOL', 'TK-301', 'cooling_duty', 'Jacket cooling duty', 'kW', 1, 0, 80, 'calculated', (s) => s.tk301.qCooling),
+  a('TK301_QLOSS', 'TK-301', 'heat_loss', 'Heat loss to ambient', 'kW', 2, -5, 10, 'calculated', (s) => s.tk301.qLoss),
+  d('TSHH301', 'TK-301', 'high_high_switch', 'TK-301 high-high temperature switch', (s) => s.tk301.tshh),
+  a('H301_POWER', 'H-301', 'heater_power', 'Heater power', 'kW', 1, 0, TK301.heaterKw, 'measured', (s) => (TK301.heaterKw * s.h301.pct) / 100),
+  a('H301_PCT', 'H-301', 'heater_output', 'Heater output', '%', 0, 0, 100, 'measured', (s) => s.h301.pct, 'AO'),
+  a('TCV301_POS', 'TCV-301', 'valve_position', 'Cooling valve position', '%', 0, 0, 100, 'measured', (s) => s.tcv301.pos, 'AO'),
+  a('TIC301_SP', 'TIC-301', 'setpoint', 'Temperature setpoint', '°C', 1, 0, 100, 'measured', (s) => s.tic301.sp),
+  a('TIC301_OUT', 'TIC-301', 'output', 'Controller output (split range)', '%', 0, 0, 100, 'calculated', (s) => s.tic301.pid.output, 'AO'),
+  d('AG301_RUN', 'AG-301', 'running', 'Agitator run feedback', (s) => s.ag301.state === 'RUNNING'),
+
+  // Utilities
+  a('G01_KW', 'G-01', 'active_power', 'Generator output', 'kW', 1, 0, 150, 'measured', (s) => s.gen.kw),
+  a('G01_LOAD', 'G-01', 'loading', 'Generator loading', '%', 0, 0, 150, 'calculated', (s) => s.gen.loadPct),
+  a('G01_VLL', 'G-01', 'voltage_ll', 'Generator voltage L-L', 'V', 0, 0, 480, 'measured', (s) => s.gen.voltagePu * 400),
+  a('G01_FREQ', 'G-01', 'frequency', 'Generator frequency', 'Hz', 2, 0, 55, 'measured', (s) => s.gen.freq),
+  a('G01_FUEL', 'G-01', 'fuel_level', 'Fuel tank level', '%', 0, 0, 100, 'measured', (s) => (100 * s.gen.fuelL) / G01.fuelTankL),
+  d('G01_RUN', 'G-01', 'running', 'Generator running', (s) => s.gen.state === 'RUNNING' || s.gen.state === 'COOLDOWN'),
+  d('ATS01_ON_GEN', 'ATS-01', 'on_generator', 'Bus fed from generator', (s) => s.ats.source === 'GENERATOR'),
+  a('PT401_PRESS', 'R-401', 'pressure', 'Air receiver pressure', 'bar g', 2, 0, 10, 'measured', (s) => s.air.pressBarG),
+  a('FT401_AIR', 'R-401', 'air_demand', 'Air consumption', 'Nm³/min', 2, 0, 3, 'estimated', (s) => s.air.qOut),
+  a('C401_KW', 'C-401', 'input_power', 'Compressor input power', 'kW', 1, 0, 12, 'measured', (s) => (s.c401.state === 'RUNNING' ? (s.c401.loaded ? 7.5 : 2.4) : 0)),
+  d('C401_LOADED', 'C-401', 'loaded', 'Compressor loaded', (s) => s.c401.loaded),
+  a('FT401_FLOW', 'P-401', 'flow', 'Cooling water flow', 'm³/h', 1, 0, 40, 'measured', (s) => 30 * s.p401.flowFrac),
+  a('TT401_SUPPLY', 'CT-401', 'supply_temperature', 'Cooling water supply temperature', '°C', 1, 0, 60, 'measured', (s) => s.cw.supplyC),
+  a('TT402_RETURN', 'CT-401', 'return_temperature', 'Cooling water return temperature', '°C', 1, 0, 60, 'measured', (s) => s.cw.returnC),
+  a('CW_DUTY', 'CT-401', 'duty', 'Heat rejected to cooling water', 'kW', 1, 0, 80, 'calculated', (s) => s.cw.dutyKw),
+  d('CT401_FAN', 'CT-401', 'fan_running', 'Tower fan running', (s) => s.ct401.state === 'RUNNING'),
 ];
 
 export const TAG_DEFS: TagDef[] = DEFS.map(({ read: _read, ...rest }) => ({ ...rest, updateInterval: 0.2 }));

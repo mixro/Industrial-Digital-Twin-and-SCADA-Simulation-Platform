@@ -1,16 +1,16 @@
 import { Link } from 'react-router-dom';
 import { useEquipment, usePlant } from '@/store/plantStore';
-import { EQUIPMENT_BY_ID } from '@sim/plant/config';
+import { useRegistry } from '@/store/registryStore';
 import { TAG_DEFS } from '@sim/plant/tags';
 import { StatusBadge } from '@/components/status/StatusBadge';
 import { CloseButton } from '@/components/common/ui';
 import { MeasurementCard } from '@/components/measurement/MeasurementCard';
-import { BreakerControls, DriveControls, LevelControlFaceplate, LineControls, PumpControls } from '@/components/faceplates/Faceplates';
+import { AuxDriveControls, BreakerControls, DriveControls, GeneratorControls, LevelControlFaceplate, LineControls, PumpControls, TemperatureControlFaceplate } from '@/components/faceplates/Faceplates';
 import { DEPT_LABEL, DEPT_PATH } from '@/app/router/routes';
 import { relatedEquipment } from '@/components/process-mimic/PlantMimic';
 
 /** Instruments shown on the mimic that are not registry equipment map to their parent. */
-const ALIAS: Record<string, string> = { 'FT-201': 'P-201', 'PT-201': 'P-201' };
+const ALIAS: Record<string, string> = { 'FT-201': 'P-201', 'PT-201': 'P-201', 'TT-301': 'TK-301', 'FT-401': 'P-401', 'TT-401': 'CT-401' };
 
 function controlsFor(id: string) {
   if (id === 'M-101' || id === 'VFD-101') return <DriveControls />;
@@ -18,6 +18,10 @@ function controlsFor(id: string) {
   if (id === 'M-201' || id === 'P-201') return <PumpControls />;
   if (id === 'CB-01') return <BreakerControls />;
   if (id === 'LIC-202' || id === 'XV-201' || id === 'T-202') return <LevelControlFaceplate />;
+  if (id === 'TIC-301' || id === 'TCV-301' || id === 'H-301' || id === 'TK-301') return <TemperatureControlFaceplate />;
+  if (id === 'G-01' || id === 'ATS-01') return <GeneratorControls />;
+  if (id === 'AG-301' || id === 'P-401' || id === 'C-401' || id === 'CT-401') return <AuxDriveControls id={id} />;
+  if (id === 'R-401') return <AuxDriveControls id="C-401" />;
   return null;
 }
 
@@ -27,8 +31,9 @@ export function InspectorDrawer() {
   const select = usePlant((s) => s.select);
   const id = raw ? (ALIAS[raw] ?? raw) : null;
   const eq = useEquipment(id ?? '');
+  const entries = useRegistry((s) => s.entries);
   if (!id) return null;
-  const def = EQUIPMENT_BY_ID[id];
+  const def = entries.find((e) => e.id === id);
   const tags = TAG_DEFS.filter((t) => t.equipmentId === id && t.signal === 'analog').slice(0, 10);
   const related = [...relatedEquipment(id)];
   const controls = controlsFor(id);
@@ -72,6 +77,7 @@ export function InspectorDrawer() {
             </div>
           ))}
           <div className="mt-2">Model: {def.modelSource}</div>
+          {def.notes && <div className="mt-2 whitespace-pre-wrap text-ink">Notes: {def.notes}</div>}
         </div>
       )}
       {related.length > 0 && (

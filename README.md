@@ -1,6 +1,6 @@
 # Industrial Digital Twin & SCADA Simulation Platform
 
-A browser-based SCADA training platform for a small demonstration plant: an 11 kV supply and 400 V bus, a VFD-driven conveyor line with product counting and reject sorting, and a pump transfer system between two tanks with level control. Everything is simulated in the browser; there is no backend yet.
+A browser-based SCADA training platform for a small demonstration plant: an 11 kV supply and 400 V bus with a standby generator, a VFD-driven conveyor line with product counting and reject sorting, a pump transfer system between two tanks with level control, a jacketed process vessel with split-range temperature control, and utilities (compressed air and cooling water). Everything is simulated in the browser; there is no backend yet.
 
 ## Quick start
 
@@ -40,13 +40,15 @@ sim/                      Simulation engine (pure TypeScript, no React)
   commands/               role permissions
   scenarios/              the 10 predefined scenarios and injectable faults
   plant/                  plant configuration and tag list
-  engine/                 PlantEngine, Web Worker entry, message protocol
+  engine/                 PlantEngine, subsystems (thermal, utilities, generator), historian, Web Worker entry, protocol
 src/
   services/data-source/   PlantDataSource interface + SimulationSource (Worker)
-  store/                  zustand store fed by snapshots at 5 Hz
+  store/                  zustand stores: live plant (snapshots at 5 Hz) and registry configuration
+  services/persistence/   IndexedDB: alarms, events, scenario runs and historian buckets
   components/             mimic symbols, faceplates, charts, alarm table
   features/               one folder per page
   app/                    router and layout shell
+e2e/                      Playwright browser tests
 docs/models.md            equations, units, assumptions and valid ranges
 ```
 
@@ -54,12 +56,12 @@ The UI never computes plant behaviour. It talks to a `PlantDataSource` (`subscri
 
 Role checks and interlocks are enforced inside the engine, so a rejected command always comes back with a reason. Because everything runs in the browser, this is training-grade access control, not security.
 
-Stack: React 19, Vite, TypeScript, react-router 7, zustand, ECharts, Tailwind CSS v4, lucide icons, IndexedDB (`idb`) for run history, Vitest.
+Stack: React 19, Vite, TypeScript, react-router 7, zustand, ECharts, Tailwind CSS v4, lucide icons, IndexedDB (`idb`) for history, Vitest, Playwright.
 
 ## Status and known gaps
 
-- **Phase 5 placeholders:** Thermal Process and Utilities pages, editing the equipment registry, generator/standby supply.
-- **Trends** cover the live session. 24 h and 7 day views need a backend historian.
+- **Browser-only storage.** The registry, alarm limits and the historian live in this browser (localStorage and IndexedDB). A backend would replace them with a shared configuration store and a real historian.
+- **Registry-only equipment** can be documented but is not simulated; adding simulated equipment means extending `sim/`.
+- **Access control** is enforced in the engine but runs in the browser, so it is training-grade, not security.
 - **UI primitives** are hand-built with Tailwind rather than generated with the shadcn/ui CLI.
-- **End-to-end tests** (Playwright) are not set up yet; the demo scenario is covered by engine integration tests instead.
 - The production bundle has one large chunk (ECharts); splitting it is a follow-up.

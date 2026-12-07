@@ -14,6 +14,18 @@ import type { BusResult } from '../models/electrical';
 import type { PidState } from '../control/pid';
 import type { AlarmEngineState } from '../alarms/alarmEngine';
 
+/** Simple fixed-speed auxiliary drive (agitator, utility pump, compressor, fan). */
+export interface AuxDrive {
+  state: MotorState;
+  /** The drive should be running (operator request). Survives a supply loss for auto-restart. */
+  requested: boolean;
+  timer: number;
+  autoRestart: boolean;
+  tripReason?: string;
+}
+
+export type GenState = 'STANDBY' | 'CRANKING' | 'RAMPING' | 'RUNNING' | 'COOLDOWN' | 'FAILED';
+
 export interface MotorRuntime {
   state: MotorState;
   rpm: number;
@@ -65,6 +77,23 @@ export interface PlantState {
     lastCountAt: number;
     lineRequested: boolean;
   };
+
+  // Thermal process (TK-301)
+  tk301: { tempC: number; qHeater: number; qProcess: number; qCooling: number; qLoss: number; ratePerMin: number; tshh: boolean };
+  tt301: { value: number; quality: Quality };
+  tic301: { mode: ControlMode; sp: number; pid: PidState };
+  h301: { pct: number };
+  tcv301: { pos: number };
+  ag301: AuxDrive;
+
+  // Utilities
+  gen: { state: GenState; timer: number; attempts: number; fuelL: number; kw: number; kvar: number; loadPct: number; voltagePu: number; freq: number; testRun: boolean; overloadTimer: number; failReason?: string };
+  ats: { mode: ControlMode; source: 'UTILITY' | 'GENERATOR'; lostTimer: number; okTimer: number; readyTimer: number };
+  c401: AuxDrive & { loaded: boolean; hotTimer: number };
+  air: { pressBarG: number; qIn: number; qOut: number };
+  p401: AuxDrive & { flowFrac: number };
+  ct401: AuxDrive;
+  cw: { supplyC: number; returnC: number; dutyKw: number };
 
   plcOnline: boolean;
   /** Values frozen at the moment comms were lost, shown with BAD quality. */

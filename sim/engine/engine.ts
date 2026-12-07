@@ -20,11 +20,12 @@ import { pqFromPf, solveBus, type LoadPQ } from '../models/electrical';
 import { newPid, stepPid, trackPid } from '../control/pid';
 import { nextMotorState, isMotorEnergizedState, type MotorTrigger } from '../state-machines/motorStateMachine';
 import { acknowledgeAlarm, evaluateAlarms, newAlarmEngine, visibleAlarms } from '../alarms/alarmEngine';
-import { ALARM_DEFS } from '../alarms/definitions';
+import { ALARM_DEFS, alarmLimitRange } from '../alarms/definitions';
 import { isAllowed, SIM_CONTROL_ROLES } from '../commands/permissions';
 import { INJECTABLE_FAULTS, SCENARIO_BY_ID } from '../scenarios/scenarios';
 import { mulberry32 } from './rng';
 import { hasFault, type MotorRuntime, type PlantState } from './state';
+import { baselineSubsystems, stepSupply, stepThermal, stepUtilities, subsystemCommand, subsystemEquipment, subsystemLoads, SUBSYSTEM_TARGETS } from './subsystems';
 
 export const DT = 0.1; // s, fixed simulation step (10 Hz)
 const CLOCK_BASE_MS = Date.UTC(2026, 0, 5, 6, 0, 0);
@@ -42,7 +43,7 @@ export type SimControl =
   | { kind: 'START_SCENARIO'; scenarioId: string }
   | { kind: 'STOP_SCENARIO' };
 
-export const SPEEDS = [0.5, 1, 2, 5, 10, 20];
+export const SPEEDS = [0.5, 1, 2, 5, 10, 20, 60, 120, 360];
 
 function motorRuntime(state: MotorState, rpm: number, thermalPct: number): MotorRuntime {
   return { state, rpm, thermalPct, out: { ...ZERO_OUT, rpm }, vibration: 0 };
@@ -90,6 +91,7 @@ export function createBaselineState(seed = C.DEFAULT_SEED): PlantState {
       lastCountAt: 0,
       lineRequested: true,
     },
+    ...baselineSubsystems(),
     plcOnline: true,
     frozenValues: null,
     alarms: newAlarmEngine(),
@@ -108,6 +110,8 @@ export class PlantEngine {
   paused = false;
   speed = 1;
   private rng: () => number;
+  private limitOverrides: Record<string, number> = {};
+  private alarmDefs = ALARM_DEFS;
   private frozen: { values: Record<string, Measurement>; equipment: Record<string, EquipmentStatus> } | null = null;
 
   constructor(seed = C.DEFAULT_SEED) {
@@ -156,7 +160,7 @@ export class PlantEngine {
     return true;
   }
 
-  private faultActive(id: string, f: FaultType) {
+  faultActive(id: string, f: FaultType) {
     return hasFault(this.s, id, f);
   }
 
@@ -177,10 +181,12 @@ export class PlantEngine {
       s.cb01.tripReason = 'Instantaneous overcurrent (abstracted short-circuit)';
       this.event('PROTECTION', 'CB-01 tripped: instantaneous overcurrent (abstracted short-circuit model)', 'CB-01');
     }
-    const energized = s.grid.available && s.cb01.state === 'CLOSED';
+    const { onGenerator } = stepSupply(this, dt);
+    const energized = onGenerator ? s.gen.state === 'RUNNING' : s.grid.available && s.cb01.state === 'CLOSED';
     s.bus.energized = energized;
-    const busVpu = energized ? (s.bus.voltageLL > 0 ? s.bus.voltageLL / C.NOMINAL_V : s.grid.voltagePu) : 0;
-    s.bus.freq = energized ? s.grid.freq : 0;
+    const srcVpu = onGenerator ? s.gen.voltagePu : s.grid.voltagePu;
+    const busVpu = energized ? (s.bus.voltageLL > 0 ? s.bus.voltageLL / C.NOMINAL_V : srcVpu) : 0;
+    s.bus.freq = energized ? (onGenerator ? s.gen.freq : s.grid.freq) : 0;
     const phaseLoss = energized && this.faultActive('BUS-01', 'PHASE_LOSS');
     s.bus.unbalancePct = energized ? (phaseLoss ? 12 : 0.4) : 0;
     s.plcOnline = !this.faultActive('PLC-01', 'COMMS_LOSS');
@@ -317,9 +323,13 @@ export class PlantEngine {
       s.lic202.pid = trackPid(s.lic202.pid, s.xv201.pos);
     }
 
+    // 4b. Utilities (air, cooling water) and the thermal process.
+    stepUtilities(this, energized, dt);
+    stepThermal(this, energized, dt);
+
     // 5. Conveyor and production.
     const cv = s.conveyor;
-    const sorting = cv.sortingEnabled && !this.faultActive('DV-101', 'ACTUATOR_FAILURE');
+    const sorting = cv.sortingEnabled && !this.faultActive('DV-101', 'ACTUATOR_FAILURE') && s.air.pressBarG >= C.DV101_MIN_AIR_BAR;
     const res = stepConveyor(
       C.CV101,
       cv,
@@ -362,10 +372,23 @@ export class PlantEngine {
       pqFromPf(m1.out.inputKw / 0.97, C.VFD_INPUT_PF),
       { kw: m2.out.inputKw, kvar: m2.out.inputKw * Math.tan(Math.acos(Math.max(0.05, Math.min(0.99, m2.out.powerFactor || 0.99)))) },
       pqFromPf(C.AUX_LOAD_KW, C.AUX_LOAD_PF),
+      ...subsystemLoads(s),
     ];
     if (this.faultActive('TX-01', 'TRANSFORMER_OVERLOAD')) loads.push(pqFromPf(C.LOAD_BANK_KW, 0.85));
-    const bus = solveBus(loads, s.grid.voltagePu, energized, C.NOMINAL_V, C.TX_KVA, C.TX_IMPEDANCE_PU);
+    const bus = onGenerator
+      ? solveBus(loads, s.gen.voltagePu, energized, C.NOMINAL_V, C.G01.ratedKva, 0.06)
+      : solveBus(loads, s.grid.voltagePu, energized, C.NOMINAL_V, C.TX_KVA, C.TX_IMPEDANCE_PU);
     Object.assign(s.bus, bus);
+    if (onGenerator) {
+      s.gen.loadPct = bus.txLoadingPct;
+      s.gen.kw = bus.kw;
+      s.gen.kvar = bus.kvar;
+      s.bus.txLoadingPct = 0;
+    } else {
+      s.gen.loadPct = 0;
+      s.gen.kw = 0;
+      s.gen.kvar = 0;
+    }
     const txTarget = 100 * (bus.txLoadingPct / 100) ** 2;
     s.tx.thermalPct += ((txTarget - s.tx.thermalPct) * dt) / C.TX_THERMAL_TAU;
     if (s.tx.thermalPct >= 115 && s.cb01.state === 'CLOSED') {
@@ -376,7 +399,7 @@ export class PlantEngine {
     s.energyKwh += (bus.kw * dt) / 3600;
 
     // 7. Alarms.
-    for (const tr of evaluateAlarms(ALARM_DEFS, s.alarms, s, s.t, dt)) {
+    for (const tr of evaluateAlarms(this.alarmDefs, s.alarms, s, s.t, dt)) {
       if (tr.change === 'RAISED') this.event('ALARM', `${tr.alarm.priority} alarm raised: ${tr.alarm.name}`, tr.alarm.equipmentId);
       else if (tr.change === 'CLEARED') this.event('ALARM', `Alarm cleared: ${tr.alarm.name}`, tr.alarm.equipmentId);
     }
@@ -446,6 +469,25 @@ export class PlantEngine {
     this.event('FAULT', `Fault ${on ? 'injected' : 'cleared'}: ${fault} on ${target}`, target, by);
   }
 
+  // ---------------------------------------------------------------- alarm limits
+
+  private rebuildAlarmDefs() {
+    this.alarmDefs = ALARM_DEFS.map((d) => (this.limitOverrides[d.key] !== undefined ? { ...d, threshold: this.limitOverrides[d.key] } : d));
+  }
+
+  /** Apply saved limits at start-up. Invalid entries are ignored. */
+  loadAlarmLimits(limits: Record<string, number>) {
+    const ok: Record<string, number> = {};
+    for (const [k, v] of Object.entries(limits)) {
+      const r = alarmLimitRange(k);
+      if (r && Number.isFinite(v) && v >= r.min && v <= r.max) ok[k] = v;
+    }
+    this.limitOverrides = ok;
+    this.rebuildAlarmDefs();
+    const n = Object.keys(ok).length;
+    if (n) this.event('SIMULATION', `${n} alarm limit${n > 1 ? 's' : ''} loaded from the saved plant configuration`);
+  }
+
   // ---------------------------------------------------------------- commands
 
   command(cmd: Command): CommandResult {
@@ -463,7 +505,7 @@ export class PlantEngine {
     const no = (reason: string) => ({ accepted: false, reason });
     const ok = { accepted: true };
     if (!isAllowed(cmd.user.role, cmd.type)) return no(`role ${cmd.user.role} is not permitted to ${cmd.type}`);
-    if (!s.plcOnline && cmd.type !== 'ACK_ALARM' && cmd.type !== 'ACK_ALL' && cmd.type !== 'CLEAR_FAULT' && cmd.type !== 'INJECT_FAULT')
+    if (!s.plcOnline && cmd.type !== 'ACK_ALARM' && cmd.type !== 'ACK_ALL' && cmd.type !== 'CLEAR_FAULT' && cmd.type !== 'INJECT_FAULT' && cmd.type !== 'SET_ALARM_LIMIT')
       return no('communication with PLC-01 is lost');
     const num = (min: number, max: number) => {
       const v = Number(cmd.value);
@@ -482,6 +524,24 @@ export class PlantEngine {
         for (const a of s.alarms.alarms) if (acknowledgeAlarm(s.alarms, a.id, cmd.user.name, s.t)) n++;
         return n ? ok : no('no unacknowledged alarms');
       }
+      case 'SET_ALARM_LIMIT': {
+        const def = ALARM_DEFS.find((d) => d.key === cmd.target);
+        const r = alarmLimitRange(cmd.target);
+        if (!def || !r) return no(`${cmd.target} has no adjustable limit`);
+        if (cmd.value === null || cmd.value === '' || cmd.value === undefined) {
+          delete this.limitOverrides[def.key];
+          this.rebuildAlarmDefs();
+          this.event('SIMULATION', `Alarm limit ${def.key} restored to ${def.threshold} ${def.unit}`, def.equipmentId, `${cmd.user.name} (${cmd.user.role})`);
+          return ok;
+        }
+        const v = Number(cmd.value);
+        if (!Number.isFinite(v) || v < r.min || v > r.max) return no(`limit must be ${+r.min.toFixed(3)} to ${+r.max.toFixed(3)} ${def.unit}`);
+        const before = this.limitOverrides[def.key] ?? def.threshold;
+        this.limitOverrides[def.key] = v;
+        this.rebuildAlarmDefs();
+        this.event('SIMULATION', `Alarm limit ${def.key} changed from ${before} to ${v} ${def.unit}`, def.equipmentId, `${cmd.user.name} (${cmd.user.role})`);
+        return ok;
+      }
       case 'INJECT_FAULT':
       case 'CLEAR_FAULT': {
         const f = String(cmd.value) as FaultType;
@@ -493,6 +553,8 @@ export class PlantEngine {
         return ok;
       }
     }
+
+    if (SUBSYSTEM_TARGETS.includes(cmd.target)) return subsystemCommand(this, cmd);
 
     switch (cmd.target) {
       case 'M-101':
@@ -688,7 +750,6 @@ export class PlantEngine {
       case 'START_SCENARIO': {
         const def = SCENARIO_BY_ID[c.scenarioId];
         if (!def) return { accepted: false, reason: 'unknown scenario' };
-        if (!def.steps.length) return { accepted: false, reason: 'this scenario needs the thermal model (Phase 5)' };
         if (this.s.scenario?.status === 'RUNNING') return { accepted: false, reason: 'another scenario is running' };
         this.s.scenario = { scenarioId: def.id, startedAt: this.s.t, elapsed: 0, duration: def.duration, status: 'RUNNING', stepIndex: 0, injected: [] };
         this.event('SIMULATION', `Scenario "${def.name}" started`, undefined, who);
@@ -718,6 +779,7 @@ export class PlantEngine {
     for (const def of TAG_DEFS) {
       let q: Quality = quality;
       if (def.tag === 'LT202_LEVEL') q = this.s.lt202.quality;
+      if (def.tag === 'TT301_TEMP') q = this.s.tt301.quality;
       if ((def.tag === 'PE102') && (this.faultActive('PE-102', 'SENSOR_STUCK_ON') || this.faultActive('PE-102', 'SENSOR_STUCK_OFF'))) q = 'GOOD';
       out[def.tag] = { equipmentId: def.equipmentId, tag: def.tag, parameter: def.parameter, value: TAG_READERS[def.tag](this.s), unit: def.unit, timestamp: ts, source: 'SIMULATION', quality: q };
     }
@@ -761,6 +823,7 @@ export class PlantEngine {
       st('PE-102', s.conveyor.pe102 ? 'ON' : 'OFF', true),
       st('DV-101', this.faultActive('DV-101', 'ACTUATOR_FAILURE') ? 'FAULTED' : s.conveyor.sortingEnabled ? 'SORTING' : 'BYPASS', true),
       st('PLC-01', s.plcOnline ? 'RUN' : 'COMMS LOST', true),
+      ...subsystemEquipment(this),
     ];
     return Object.fromEntries(list.map((e) => [e.id, e]));
   }
@@ -773,13 +836,13 @@ export class PlantEngine {
       : this.readValues('GOOD');
     // PLC-01 status itself is always visible to SCADA.
     equipment['PLC-01'] = { ...equipment['PLC-01'], state: s.plcOnline ? 'RUN' : 'COMMS LOST' };
-    const counted = ['M-101', 'M-201', 'P-201', 'CV-101', 'VFD-101', 'CB-01', 'XV-200', 'XV-201', 'DV-101', 'LIC-202', 'PLC-01'];
+    const counted = ['M-101', 'M-201', 'P-201', 'CV-101', 'VFD-101', 'CB-01', 'XV-200', 'XV-201', 'DV-101', 'LIC-202', 'PLC-01', 'AG-301', 'H-301', 'TCV-301', 'TIC-301', 'G-01', 'ATS-01', 'C-401', 'P-401', 'CT-401'];
     let running = 0, stopped = 0, faulted = 0, unavailable = 0;
     for (const id of counted) {
       const e = equipment[id];
-      if (['TRIPPED', 'FAULTED', 'DRY RUN', 'JAMMED', 'E-STOP', 'HOLD'].includes(e.state)) faulted++;
+      if (['TRIPPED', 'FAULTED', 'FAILED', 'DRY RUN', 'JAMMED', 'E-STOP', 'HOLD', 'LOCKED OUT'].includes(e.state)) faulted++;
       else if (['UNAVAILABLE', 'NO SUPPLY', 'COMMS LOST'].includes(e.state)) unavailable++;
-      else if (['RUNNING', 'STARTING', 'CLOSED', 'OPEN', 'SORTING', 'AUTO', 'RUN', 'READY'].includes(e.state) && !(id === 'CB-01' && e.state !== 'CLOSED')) running++;
+      else if (['RUNNING', 'STARTING', 'CLOSED', 'OPEN', 'SORTING', 'AUTO', 'RUN', 'READY', 'HEATING', 'UTILITY', 'GENERATOR'].includes(e.state) && !(id === 'CB-01' && e.state !== 'CLOSED')) running++;
       else stopped++;
     }
     return {
@@ -807,6 +870,7 @@ export class PlantEngine {
       },
       scenario: s.scenario ? { scenarioId: s.scenario.scenarioId, startedAt: s.scenario.startedAt, elapsed: s.scenario.elapsed, duration: s.scenario.duration, status: s.scenario.status } : null,
       plcOnline: s.plcOnline,
+      alarmLimits: { ...this.limitOverrides },
     };
   }
 }

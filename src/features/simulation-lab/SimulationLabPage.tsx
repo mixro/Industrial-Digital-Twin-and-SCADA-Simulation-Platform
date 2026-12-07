@@ -107,7 +107,7 @@ export default function SimulationLabPage() {
                   <span>
                     {i + 1}. {s.name}
                   </span>
-                  <span className="text-[10px] text-faint">{s.steps.length ? DEPT_LABEL[s.department] : 'Phase 5'}</span>
+                  <span className="text-[10px] text-faint">{DEPT_LABEL[s.department]}</span>
                 </button>
               </li>
             ))}

@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/status/StatusBadge';
 import { EQUIPMENT } from '@sim/plant/config';
 import { DEPT_LABEL } from '@/app/router/routes';
 
-const FILTERS: (DepartmentId | 'all')[] = ['all', 'electrical', 'motors', 'fluid', 'production', 'instrumentation'];
+const FILTERS: (DepartmentId | 'all')[] = ['all', 'electrical', 'motors', 'fluid', 'production', 'thermal', 'utilities', 'instrumentation'];
 
 /** Simplified list view used on small screens instead of the full SVG mimic. */
 function CompactView() {

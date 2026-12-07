@@ -20,7 +20,9 @@ export function fmtSimTime(t: number): string {
   const h = Math.floor(total / 3600) % 24;
   const m = Math.floor(total / 60) % 60;
   const s = total % 60;
-  return [h, m, s].map((x) => String(x).padStart(2, '0')).join(':');
+  const day = Math.floor(total / 86400);
+  const hms = [h, m, s].map((x) => String(x).padStart(2, '0')).join(':');
+  return day > 0 ? `D${day + 1} ${hms}` : hms;
 }
 
 export function fmtDuration(sec: number): string {

@@ -1,7 +1,7 @@
 import type { AlarmDef } from './alarmEngine';
 import type { PlantState } from '../engine/state';
 import { hasFault } from '../engine/state';
-import { TANK } from '../plant/config';
+import { TANK, G01, DV101_MIN_AIR_BAR } from '../plant/config';
 import { levelPct } from '../models/tank';
 
 const running = (st: string) => st === 'RUNNING' || st === 'STARTING';
@@ -45,6 +45,35 @@ export const ALARM_DEFS: AlarmDef<PlantState>[] = [
   { key: 'CV-101.ESTOP', equipmentId: 'CV-101', department: 'production', name: 'Line 1 emergency stop', description: 'Simulated emergency stop is latched. Reset the line before restarting.', priority: 'Critical', unit: '', kind: 'state', threshold: 0, deadband: 0, onDelay: 0, offDelay: 0, read: (s) => flag(s.conveyor.estop) },
   { key: 'PE-102.NO_DETECT', equipmentId: 'PE-102', department: 'production', name: 'PE-102 no detection', description: 'No product counted for 20 s while the belt is moving (sensor stuck?).', priority: 'Low', unit: 's', kind: 'high', threshold: 20, deadband: 5, onDelay: 0, offDelay: 0, read: (s) => (running(s.m101.state) && s.m101.rpm > 500 ? s.t - s.conveyor.lastCountAt : null) },
 
+  // Thermal process
+  { key: 'TK-301.TEMP_HIGH', equipmentId: 'TK-301', department: 'thermal', name: 'TK-301 high temperature', description: 'Vessel temperature above 70 °C (TT-301).', priority: 'Medium', unit: '°C', kind: 'high', threshold: 70, deadband: 1, onDelay: 3, offDelay: 3, read: (s) => (s.tt301.quality === 'GOOD' ? s.tt301.value : null) },
+  { key: 'TK-301.TEMP_HIGH_HIGH', equipmentId: 'TK-301', department: 'thermal', name: 'TK-301 high-high temperature', description: 'Independent switch TSHH-301 at 80 °C. Agitator stopped and heater locked out.', priority: 'High', unit: '', kind: 'state', threshold: 0, deadband: 0, onDelay: 0, offDelay: 2, read: (s) => flag(s.tk301.tshh) },
+  { key: 'TK-301.TEMP_LOW', equipmentId: 'TK-301', department: 'thermal', name: 'TK-301 low temperature', description: 'Vessel below 50 °C while the process runs.', priority: 'Low', unit: '°C', kind: 'low', threshold: 50, deadband: 1, onDelay: 10, offDelay: 3, read: (s) => (s.ag301.state === 'RUNNING' && s.tt301.quality === 'GOOD' ? s.tt301.value : null) },
+  { key: 'TT-301.BAD', equipmentId: 'TIC-301', department: 'thermal', name: 'TT-301 signal bad', description: 'Temperature transmitter out of range. TIC-301 holds its last output.', priority: 'Medium', unit: '', kind: 'state', threshold: 0, deadband: 0, onDelay: 0.5, offDelay: 1, read: (s) => flag(s.tt301.quality === 'BAD') },
+  { key: 'H-301.FAULT', equipmentId: 'H-301', department: 'thermal', name: 'H-301 heater fault', description: 'Heater element or thyristor failure: no heat delivered.', priority: 'Medium', unit: '', kind: 'state', threshold: 0, deadband: 0, onDelay: 1, offDelay: 1, read: (s) => flag(hasFault(s, 'H-301', 'HEATER_FAILURE')) },
+  { key: 'AG-301.TRIP', equipmentId: 'AG-301', department: 'thermal', name: 'AG-301 tripped', description: 'Agitator motor protection operated.', priority: 'High', unit: '', kind: 'state', threshold: 0, deadband: 0, onDelay: 0, offDelay: 0, read: (s) => flag(s.ag301.state === 'TRIPPED') },
+
+  // Utilities
+  { key: 'G-01.ON_LOAD', equipmentId: 'ATS-01', department: 'utilities', name: 'Plant on standby generator', description: 'Utility supply lost: BUS-01 is fed from G-01 through ATS-01.', priority: 'Medium', unit: '', kind: 'state', threshold: 0, deadband: 0, onDelay: 0, offDelay: 0, read: (s) => flag(s.ats.source === 'GENERATOR') },
+  { key: 'G-01.FAILED', equipmentId: 'G-01', department: 'utilities', name: 'G-01 generator failure', description: 'The standby generator failed to start or tripped. No backup supply.', priority: 'High', unit: '', kind: 'state', threshold: 0, deadband: 0, onDelay: 0, offDelay: 0, read: (s) => flag(s.gen.state === 'FAILED') },
+  { key: 'G-01.OVERLOAD', equipmentId: 'G-01', department: 'utilities', name: 'G-01 overload', description: 'Generator loading above 100 %. It trips at 110 % after 5 s.', priority: 'High', unit: '%', kind: 'high', threshold: 100, deadband: 3, onDelay: 1, offDelay: 2, read: (s) => (s.ats.source === 'GENERATOR' ? s.gen.loadPct : null) },
+  { key: 'G-01.FUEL_LOW', equipmentId: 'G-01', department: 'utilities', name: 'G-01 fuel low', description: 'Generator fuel below 20 %.', priority: 'Medium', unit: '%', kind: 'low', threshold: 20, deadband: 2, onDelay: 2, offDelay: 2, read: (s) => (100 * s.gen.fuelL) / G01.fuelTankL },
+  { key: 'R-401.LOW_PRESSURE', equipmentId: 'R-401', department: 'utilities', name: 'Instrument air low pressure', description: 'Air receiver below 5.5 bar g.', priority: 'Medium', unit: 'bar g', kind: 'low', threshold: 5.5, deadband: 0.2, onDelay: 3, offDelay: 3, read: (s) => s.air.pressBarG },
+  { key: 'R-401.LOW_LOW_PRESSURE', equipmentId: 'R-401', department: 'utilities', name: 'Instrument air low-low pressure', description: 'Below 4.0 bar g the DV-101 diverter cannot stroke: rejects are no longer removed.', priority: 'High', unit: 'bar g', kind: 'low', threshold: DV101_MIN_AIR_BAR, deadband: 0.2, onDelay: 1, offDelay: 3, read: (s) => s.air.pressBarG },
+  { key: 'C-401.TRIP', equipmentId: 'C-401', department: 'utilities', name: 'C-401 compressor tripped', description: 'Compressor protection operated.', priority: 'High', unit: '', kind: 'state', threshold: 0, deadband: 0, onDelay: 0, offDelay: 0, read: (s) => flag(s.c401.state === 'TRIPPED') },
+  { key: 'P-401.NO_FLOW', equipmentId: 'P-401', department: 'utilities', name: 'Cooling water flow lost', description: 'FT-401 below 10 m³/h: no cooling to TK-301 or the compressor aftercooler.', priority: 'High', unit: 'm³/h', kind: 'low', threshold: 10, deadband: 2, onDelay: 3, offDelay: 3, read: (s) => 30 * s.p401.flowFrac },
+  { key: 'CT-401.SUPPLY_HIGH', equipmentId: 'CT-401', department: 'utilities', name: 'Cooling water supply hot', description: 'Cooling water supply above 32 °C (tower fan off or overloaded).', priority: 'Medium', unit: '°C', kind: 'high', threshold: 32, deadband: 0.5, onDelay: 5, offDelay: 5, read: (s) => s.cw.supplyC },
+  { key: 'CT-401.FAN_TRIP', equipmentId: 'CT-401', department: 'utilities', name: 'CT-401 fan tripped', description: 'Cooling tower fan protection operated.', priority: 'Medium', unit: '', kind: 'state', threshold: 0, deadband: 0, onDelay: 0, offDelay: 0, read: (s) => flag(s.ct401.state === 'TRIPPED') },
+
   // Automation
   { key: 'PLC-01.COMMS', equipmentId: 'PLC-01', department: 'instrumentation', name: 'PLC-01 communication lost', description: 'SCADA lost communication with the PLC. Values are frozen and marked BAD.', priority: 'Critical', unit: '', kind: 'state', threshold: 0, deadband: 0, onDelay: 0, offDelay: 0, read: (s) => flag(!s.plcOnline) },
 ];
+
+/** Range an engineered alarm limit may be moved within: ±50 % of the default. State alarms are fixed. */
+export function alarmLimitRange(key: string): { min: number; max: number } | null {
+  const def = ALARM_DEFS.find((d) => d.key === key);
+  if (!def || def.kind === 'state') return null;
+  const a = def.threshold * 0.5;
+  const b = def.threshold * 1.5;
+  return { min: Math.min(a, b), max: Math.max(a, b) };
+}

@@ -342,3 +342,88 @@ function Diverter({ x }: { x: number }) {
     </Node>
   );
 }
+
+/** Temperature colour ramp for the vessel contents: blue (cold) → amber (hot) → red (high-high). */
+function tempColor(t: number): string {
+  if (t >= 80) return '#dc2626';
+  if (t >= 70) return '#f59e0b';
+  if (t >= 45) return '#c2410c';
+  return '#1d4ed8';
+}
+
+/** Jacketed process vessel. The fill colour follows temperature; the outer jacket shows cooling flow. */
+export function VesselSymbol({ id, x, y, w = 90, h = 130, tempTag, dimmed, highlighted }: { id: string; x: number; y: number; w?: number; h?: number; tempTag: string; dimmed?: boolean; highlighted?: boolean }) {
+  const eq = useEquipment(id);
+  const m = useMeasurement(tempTag);
+  const v = stateVisual(eq?.state);
+  const t = Number(m?.value ?? 0);
+  const stroke = v.kind === 'fault' ? '#ef4444' : v.kind === 'warning' ? '#f59e0b' : '#5b6b7c';
+  return (
+    <Node id={id} x={x} y={y} w={w} h={h} sublabel={`${fmtMeasurement(m)} °C${m && m.quality !== 'GOOD' ? ' ' + m.quality : ''} · ${v.label}`} dimmed={dimmed} highlighted={highlighted}>
+      <rect x={-7} y={18} width={w + 14} height={h - 18} rx={12} fill="none" stroke="#3a4a5c" strokeWidth={4} strokeDasharray="2 3" />
+      <rect width={w} height={h} rx={10} fill="#0f151c" stroke={stroke} strokeWidth={2} />
+      <rect x={3} y={14} width={w - 6} height={h - 17} rx={8} fill={tempColor(t)} opacity={0.55} style={{ transition: 'fill 0.5s linear' }} />
+      {v.kind === 'fault' && <rect width={w} height={h} rx={10} fill="url(#hatch-fault)" opacity={0.3} />}
+    </Node>
+  );
+}
+
+/** Diesel generator: circle with a G and a spinning rotor mark while the engine runs. */
+export function GeneratorSymbol({ id, x, y, dimmed, highlighted }: { id: string; x: number; y: number; dimmed?: boolean; highlighted?: boolean }) {
+  const eq = useEquipment(id);
+  const v = stateVisual(eq?.state);
+  const kw = useMeasurement('G01_KW');
+  const rotor = useRef<SVGGElement>(null);
+  useSpin(rotor, eq?.anim?.speed ?? 0, 1.5);
+  const color = eq?.energized ? '#facc15' : v.color;
+  return (
+    <Node id={id} x={x} y={y} w={48} h={48} labelPos="right" sublabel={`${v.glyph} ${v.label}${eq?.energized ? ` · ${fmtMeasurement(kw)} kW` : ''}`} dimmed={dimmed} highlighted={highlighted}>
+      <circle cx={24} cy={24} r={22} fill="#16202b" stroke={color} strokeWidth={2} />
+      {v.kind === 'fault' && <circle cx={24} cy={24} r={22} fill="url(#hatch-fault)" opacity={0.35} />}
+      <g transform="translate(24 24)">
+        <g ref={rotor}>
+          <path d="M0 -18 V-12 M0 12 V18" stroke={color} strokeWidth={2} />
+        </g>
+      </g>
+      <text x={24} y={29} textAnchor="middle" fontSize={15} fontWeight={700} fill={INK} fontFamily="Inter">
+        G
+      </text>
+    </Node>
+  );
+}
+
+/** Induced-draught cooling tower with a fan that spins while running. */
+export function TowerSymbol({ id, x, y, dimmed, highlighted }: { id: string; x: number; y: number; dimmed?: boolean; highlighted?: boolean }) {
+  const eq = useEquipment(id);
+  const v = stateVisual(eq?.state);
+  const fan = useRef<SVGGElement>(null);
+  useSpin(fan, eq?.anim?.speed ?? 0, 2);
+  return (
+    <Node id={id} x={x} y={y} w={80} h={70} sublabel={`fan ${v.glyph} ${v.label}`} dimmed={dimmed} highlighted={highlighted}>
+      <path d="M10 70 L18 14 H62 L70 70 Z" fill="#16202b" stroke={v.kind === 'fault' ? '#ef4444' : '#5b6b7c'} strokeWidth={2} />
+      <g transform="translate(40 10)">
+        <ellipse rx={20} ry={5} fill="#0f151c" stroke={v.color} strokeWidth={1.5} />
+        <g ref={fan}>
+          <path d="M-16 0 H16 M0 -4 V4" stroke={v.color} strokeWidth={2} />
+        </g>
+      </g>
+      {[30, 42, 54].map((yy) => (
+        <path key={yy} d={`M${16 + (yy - 14) * 0.14} ${yy} H${64 - (yy - 14) * 0.14}`} stroke="#3a4a5c" strokeDasharray="3 3" />
+      ))}
+    </Node>
+  );
+}
+
+/** Vertical air receiver showing pressure. */
+export function ReceiverSymbol({ id, x, y, dimmed, highlighted }: { id: string; x: number; y: number; dimmed?: boolean; highlighted?: boolean }) {
+  const eq = useEquipment(id);
+  const m = useMeasurement('PT401_PRESS');
+  const v = stateVisual(eq?.state);
+  const level = Math.max(0, Math.min(1, eq?.anim?.level ?? 0));
+  return (
+    <Node id={id} x={x} y={y} w={44} h={80} sublabel={`${fmtMeasurement(m)} bar g`} dimmed={dimmed} highlighted={highlighted}>
+      <rect width={44} height={80} rx={22} fill="#0f151c" stroke={v.kind === 'warning' ? '#f59e0b' : '#5b6b7c'} strokeWidth={2} />
+      <rect x={18} y={80 - 4 - 72 * level} width={8} height={72 * level} rx={3} fill="#7cc4ff" opacity={0.7} style={{ transition: 'y 0.25s linear, height 0.25s linear' }} />
+    </Node>
+  );
+}

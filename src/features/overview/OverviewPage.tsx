@@ -29,10 +29,9 @@ function DepartmentCard({ dept }: { dept: DepartmentId }) {
   const ids = EQUIPMENT.filter((e) => e.department === dept).map((e) => e.id);
   const kinds = ids.map((id) => stateVisual(snap?.equipment[id]?.state).kind);
   const alarms = (snap?.alarms ?? []).filter((a) => a.department === dept && a.state.startsWith('ACTIVE'));
-  const modelled = ids.length > 0;
-  const status = !modelled ? 'Phase 5' : kinds.includes('fault') || alarms.some((a) => a.priority === 'Critical' || a.priority === 'High') ? 'Fault' : kinds.includes('warning') || alarms.length ? 'Warning' : kinds.includes('unknown') ? 'Unknown' : 'Normal';
-  const color = { Fault: '#ef4444', Warning: '#f59e0b', Normal: '#22c55e', Unknown: '#d946ef', 'Phase 5': '#8b97a6' }[status];
-  const glyph = { Fault: '✕', Warning: '▲', Normal: '●', Unknown: '?', 'Phase 5': '○' }[status];
+  const status = kinds.includes('fault') || alarms.some((a) => a.priority === 'Critical' || a.priority === 'High') ? 'Fault' : kinds.includes('warning') || alarms.length ? 'Warning' : kinds.includes('unknown') ? 'Unknown' : 'Normal';
+  const color = { Fault: '#ef4444', Warning: '#f59e0b', Normal: '#22c55e', Unknown: '#d946ef' }[status];
+  const glyph = { Fault: '✕', Warning: '▲', Normal: '●', Unknown: '?' }[status];
   return (
     <Link to={DEPT_PATH[dept]} className="flex flex-col gap-1 rounded-lg border border-line bg-panel px-4 py-3 hover:border-line-2">
       <div className="flex items-center justify-between">
@@ -41,7 +40,7 @@ function DepartmentCard({ dept }: { dept: DepartmentId }) {
           {glyph} {status}
         </span>
       </div>
-      <div className="text-xs text-muted">{modelled ? `${ids.length} items · ${alarms.length} active alarms` : 'Model arrives in Phase 5'}</div>
+      <div className="text-xs text-muted">{`${ids.length} items · ${alarms.length} active alarms`}</div>
     </Link>
   );
 }
