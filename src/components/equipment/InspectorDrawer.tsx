@@ -5,7 +5,7 @@ import { TAG_DEFS } from '@sim/plant/tags';
 import { StatusBadge } from '@/components/status/StatusBadge';
 import { CloseButton } from '@/components/common/ui';
 import { MeasurementCard } from '@/components/measurement/MeasurementCard';
-import { AuxDriveControls, BreakerControls, DriveControls, GeneratorControls, LevelControlFaceplate, LineControls, PumpControls, TemperatureControlFaceplate } from '@/components/faceplates/Faceplates';
+import { AuxDriveControls, BreakerControls, DriveControls, GeneratorControls, UtilitySupplyControls, LevelControlFaceplate, LineControls, PumpControls, TemperatureControlFaceplate } from '@/components/faceplates/Faceplates';
 import { DEPT_LABEL, DEPT_PATH } from '@/app/router/routes';
 import { relatedEquipment } from '@/components/process-mimic/PlantMimic';
 
@@ -17,6 +17,7 @@ function controlsFor(id: string) {
   if (id === 'CV-101' || id === 'DV-101' || id === 'PE-101' || id === 'PE-102') return <LineControls />;
   if (id === 'M-201' || id === 'P-201') return <PumpControls />;
   if (id === 'CB-01') return <BreakerControls />;
+  if (id === 'GRID-01' || id === 'TX-01') return <UtilitySupplyControls />;
   if (id === 'LIC-202' || id === 'XV-201' || id === 'T-202') return <LevelControlFaceplate />;
   if (id === 'TIC-301' || id === 'TCV-301' || id === 'H-301' || id === 'TK-301') return <TemperatureControlFaceplate />;
   if (id === 'G-01' || id === 'ATS-01') return <GeneratorControls />;

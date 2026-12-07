@@ -1,7 +1,7 @@
 import { Card, PageHeader } from '@/components/common/ui';
 import { MimicCanvas, MimicLegend } from '@/components/process-mimic/MimicCanvas';
 import { PlantMimic } from '@/components/process-mimic/PlantMimic';
-import { AuxDriveControls, GeneratorControls } from '@/components/faceplates/Faceplates';
+import { AuxDriveControls, GeneratorControls, UtilitySupplyControls } from '@/components/faceplates/Faceplates';
 import { DepartmentAlarms, MeasurementGrid, MiniTrend, TwoCol } from '@/features/DepartmentKit';
 
 export default function UtilitiesPage() {
@@ -26,6 +26,8 @@ export default function UtilitiesPage() {
       <MimicLegend />
       <div className="grid gap-4 xl:grid-cols-3">
         <Card title="Generator G-01 and ATS-01">
+          <UtilitySupplyControls />
+          <div className="my-3 border-t border-line" />
           <GeneratorControls />
           <div className="mt-3">
             <MeasurementGrid min={130} tags={['G01_KW', { tag: 'G01_LOAD', warnAbove: 100 }, 'G01_VLL', 'G01_FREQ', { tag: 'G01_FUEL', warnBelow: 20 }]} />

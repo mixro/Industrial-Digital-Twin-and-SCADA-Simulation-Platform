@@ -117,3 +117,14 @@ test('trends: the 24 h range reads from the historian', async ({ page }) => {
   await expect(page.getByText(/10 s averages from the browser historian/)).toBeVisible();
   await expect(page.getByText(/Data shown: 06:00:00 to/)).toBeVisible({ timeout: 30_000 });
 });
+
+test('utilities: cutting the utility from the Utilities page transfers ATS-01 to the generator', async ({ page }) => {
+  await openApp(page, '/utilities');
+  await setRole(page, 'Simulation Engineer');
+  await setSpeed(page, 5);
+  await page.getByRole('button', { name: 'Cut utility supply' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByRole('main').getByText(/GENERATOR · AUTO/).first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Restore utility supply' }).click();
+  await expect(page.getByRole('main').getByText(/UTILITY · AUTO/).first()).toBeVisible({ timeout: 30_000 });
+});

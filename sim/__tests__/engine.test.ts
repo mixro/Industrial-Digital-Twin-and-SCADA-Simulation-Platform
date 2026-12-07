@@ -119,6 +119,15 @@ describe('electrical', () => {
     expect(runUntil(e, () => e.s.gen.state === 'STANDBY', 60)).toBe(true);
   });
 
+  it('opening CB-01 does not start the generator (the utility is still healthy)', () => {
+    const e = new PlantEngine();
+    expect(e.command(cmd('CB-01', 'OPEN')).accepted).toBe(true);
+    run(e, 30);
+    expect(e.s.bus.energized).toBe(false);
+    expect(e.s.gen.state).toBe('STANDBY');
+    expect(e.s.ats.source).toBe('UTILITY');
+  });
+
   it('a generator that fails to start leaves the plant dark and raises an alarm', () => {
     const e = new PlantEngine();
     e.command(cmd('G-01', 'INJECT_FAULT', 'GENERATOR_FAIL_TO_START', 'Simulation Engineer'));

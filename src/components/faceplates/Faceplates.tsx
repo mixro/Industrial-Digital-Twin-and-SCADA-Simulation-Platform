@@ -266,8 +266,38 @@ export function GeneratorControls() {
       </div>
       <SetpointInput label="Log a fuel delivery (tank level after filling)" value={Math.round(Number(fuel?.value ?? 0))} min={0} max={100} unit="%" disabled={!perm.operate} onApply={(v) => void send('G-01', 'SET_OUTPUT', v)} />
       <p className="text-[11px] leading-relaxed text-faint">
-        AUTO: start 2 s after the utility fails, 5 s crank (3 attempts), transfer 2 s after rated output, return to utility after 10 s of healthy supply, then 30 s cool-down.
+        AUTO: start 2 s after the utility (11 kV, ahead of CB-01) fails. Opening or tripping CB-01 does not start G-01. Then 5 s crank (3 attempts), transfer 2 s after rated output, return to utility after 10 s of healthy supply, then 30 s cool-down.
       </p>
+    </div>
+  );
+}
+
+/** Simulates loss and return of the utility supply (GRID_FAILURE on GRID-01) to watch ATS-01 transfer. */
+export function UtilitySupplyControls() {
+  const perm = usePermissions();
+  const grid = useEquipment('GRID-01');
+  const failed = (grid?.activeFaults ?? []).includes('GRID_FAILURE');
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted">Utility supply (GRID-01)</span>
+        <StatusBadge state={grid?.state} size="sm" />
+        <CommandButton
+          target="GRID-01"
+          type="INJECT_FAULT"
+          value="GRID_FAILURE"
+          tone="danger"
+          size="sm"
+          disabled={!perm.engineer || failed}
+          confirm={{ title: 'Cut the utility supply?', body: 'The 11 kV supply fails. With ATS-01 in AUTO, G-01 starts and takes over BUS-01 after about 13 s.' }}
+        >
+          Cut utility supply
+        </CommandButton>
+        <CommandButton target="GRID-01" type="CLEAR_FAULT" value="GRID_FAILURE" tone="go" size="sm" disabled={!perm.engineer || !failed}>
+          Restore utility supply
+        </CommandButton>
+      </div>
+      {!perm.engineer && <p className="text-[11px] text-faint">Simulation Engineer role needed to cut or restore the utility.</p>}
     </div>
   );
 }
