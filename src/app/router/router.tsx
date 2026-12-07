@@ -16,6 +16,7 @@ const Lab = lazy(() => import('@/features/simulation-lab/SimulationLabPage'));
 const Trends = lazy(() => import('@/features/analytics/TrendsPage'));
 const Equipment = lazy(() => import('@/features/equipment-registry/EquipmentPage'));
 const Settings = lazy(() => import('@/features/settings/SettingsPage'));
+const Docs = lazy(() => import('@/features/documentation/DocumentationPage'));
 
 const page = (el: ReactNode) => <Suspense fallback={<div className="p-6 text-muted">Loading…</div>}>{el}</Suspense>;
 
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
       { path: 'trends', element: page(<Trends />) },
       { path: 'equipment', element: page(<Equipment />) },
       { path: 'settings', element: page(<Settings />) },
+      { path: 'docs', element: page(<Docs />) },
       { path: '*', element: <div className="p-6">Page not found.</div> },
     ],
   },

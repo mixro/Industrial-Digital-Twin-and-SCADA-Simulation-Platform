@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, Boxes, Cpu, Droplets, Factory, FlaskConical, Gauge, LayoutDashboard, LineChart, Network, Settings, Thermometer, Wind, Zap } from 'lucide-react';
+import { Activity, AlertTriangle, BookOpen, Boxes, Cpu, Droplets, Factory, FlaskConical, Gauge, LayoutDashboard, LineChart, Network, Settings, Thermometer, Wind, Zap } from 'lucide-react';
 import type { DepartmentId } from '@/types/contracts';
 
 export interface NavItem {
@@ -23,6 +23,7 @@ export const NAV: NavItem[] = [
   { path: '/trends', label: 'Trends & Analytics', icon: LineChart },
   { path: '/equipment', label: 'Equipment Registry', icon: Boxes },
   { path: '/settings', label: 'System Settings', icon: Settings },
+  { path: '/docs', label: 'Documentation', icon: BookOpen },
 ];
 
 export const DEPT_PATH: Record<DepartmentId, string> = {

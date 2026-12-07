@@ -16,6 +16,7 @@ const PAGES = [
   ['Trends & Analytics', 'Trends & Analytics'],
   ['Equipment Registry', 'Equipment Registry'],
   ['System Settings', 'System Settings'],
+  ['Documentation', 'System Documentation'],
 ] as const;
 
 test('every page renders without console errors', async ({ page }) => {
@@ -127,4 +128,14 @@ test('utilities: cutting the utility from the Utilities page transfers ATS-01 to
   await expect(page.getByRole('main').getByText(/GENERATOR · AUTO/).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Restore utility supply' }).click();
   await expect(page.getByRole('main').getByText(/UTILITY · AUTO/).first()).toBeVisible({ timeout: 30_000 });
+});
+
+test('documentation links components to the live inspector and pages', async ({ page }) => {
+  await openApp(page, '/docs');
+  await expect(page.getByRole('heading', { name: 'Component reference' })).toBeVisible();
+  await page.locator('#c-G-01').getByRole('button', { name: 'Inspect live values' }).click();
+  await expect(page.getByRole('complementary', { name: 'Equipment inspector' })).toContainText('G-01');
+  await page.locator('#c-TK-301').getByRole('button', { name: 'Show on Digital Twin' }).click();
+  await expect(page).toHaveURL(/\/twin$/);
+  await expect(page.getByRole('complementary', { name: 'Equipment inspector' })).toContainText('TK-301');
 });
