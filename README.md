@@ -29,6 +29,16 @@ Requires Node 20.19 or newer.
 
 Switch to **Viewer** to see every command rejected, or inject _Controller communication loss_ to see values freeze with BAD quality.
 
+## Link previews (WhatsApp, social media)
+
+`index.html` carries Open Graph and Twitter card tags with a 1200×630 preview image (`public/og-image.png`). Social sites need absolute image URLs, so set the deployed address when building:
+
+```bash
+SITE_URL=https://your-domain.example npm run build
+```
+
+On Vercel, Netlify and Cloudflare Pages the site URL is picked up automatically. Without it the tags fall back to relative paths, which most previewers ignore. WhatsApp caches previews, so a link shared before the change may keep its old preview for a while.
+
 ## Architecture
 
 ```
