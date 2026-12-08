@@ -29,6 +29,10 @@ Requires Node 20.19 or newer.
 
 Switch to **Viewer** to see every command rejected, or inject _Controller communication loss_ to see values freeze with BAD quality.
 
+## Deploying on Netlify
+
+`netlify.toml` sets the build (`npm run build`, publish `dist`, Node 22) and a single-page-app fallback, so refreshing or opening a link such as `/twin` or `/docs` loads the app instead of Netlify's "Page not found". `public/_redirects` holds the same rule for drag-and-drop deploys of `dist`. Netlify's site URL is used for the link-preview tags automatically.
+
 ## Link previews (WhatsApp, social media)
 
 `index.html` carries Open Graph and Twitter card tags with a 1200×630 preview image (`public/og-image.png`). Social sites need absolute image URLs, so set the deployed address when building:
