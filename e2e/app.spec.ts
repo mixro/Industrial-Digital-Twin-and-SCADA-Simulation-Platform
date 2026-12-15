@@ -139,3 +139,27 @@ test('documentation links components to the live inspector and pages', async ({ 
   await expect(page).toHaveURL(/\/twin$/);
   await expect(page.getByRole('complementary', { name: 'Equipment inspector' })).toContainText('TK-301');
 });
+
+test.describe('mobile navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('bottom bar scrolls through every page and More toggles the side menu', async ({ page }) => {
+    await openApp(page);
+    const bar = page.getByRole('navigation', { name: 'Quick navigation' });
+    const side = page.getByRole('navigation', { name: 'Departments' });
+    await expect(bar).toBeVisible();
+    await expect(side).toBeHidden();
+    await expect(bar.getByRole('link')).toHaveCount(PAGES.length);
+
+    await bar.getByRole('link', { name: 'Documentation', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('System Documentation');
+    const more = bar.getByRole('button', { name: 'More' });
+    await expect(more).toBeInViewport();
+
+    await more.click();
+    await expect(side).toBeVisible();
+    await side.getByRole('link', { name: 'Utilities', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Utilities');
+    await expect(side).toBeHidden();
+  });
+});
