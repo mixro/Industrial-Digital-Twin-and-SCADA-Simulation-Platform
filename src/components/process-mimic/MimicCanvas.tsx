@@ -31,7 +31,7 @@ export function MimicCanvas({ view, children, label, height = 'auto' }: { view: 
   };
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-line bg-[#0d1319]">
+    <div className="relative overflow-hidden rounded-lg border border-line bg-canvas">
       <div className="absolute right-2 top-2 z-10 flex gap-1">
         <IconButton label="Zoom in" onClick={() => zoom(0.8)}>
           <Plus size={14} />
@@ -94,7 +94,7 @@ export function MimicLegend() {
   const items: [string, ReactNode][] = [
     ['Running', <span key="r" className="text-run">●</span>],
     ['Stopped', <span key="s" className="text-stop">○</span>],
-    ['Starting / stopping', <span key="t" className="text-[#4ade80]">◐</span>],
+    ['Starting / stopping', <span key="t" className="text-transition">◐</span>],
     ['Warning', <span key="w" className="text-warn">▲</span>],
     ['Tripped / fault (hatched)', <span key="f" className="text-fault">✕</span>],
     ['Comms lost / unknown (dashed)', <span key="u" className="text-comms">?</span>],

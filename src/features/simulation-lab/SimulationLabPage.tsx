@@ -92,7 +92,7 @@ export default function SimulationLabPage() {
         }}
         onCancel={() => setConfirm(false)}
       />
-      {!perm.engineer && <div className="rounded-md border border-warn bg-[#2a2110] px-3 py-2 text-[13px]">Your role can view the lab but cannot run scenarios or inject faults. Switch role in the header to Simulation Engineer.</div>}
+      {!perm.engineer && <div className="rounded-md border border-warn bg-warn-bg px-3 py-2 text-[13px]">Your role can view the lab but cannot run scenarios or inject faults. Switch role in the header to Simulation Engineer.</div>}
       <div className="grid gap-4 xl:grid-cols-[320px_1fr]">
         <Card title="Predefined scenarios">
           <ul className="flex flex-col gap-1.5">
@@ -102,7 +102,7 @@ export default function SimulationLabPage() {
                   type="button"
                   onClick={() => setPick(s.id)}
                   aria-pressed={pick === s.id}
-                  className={`flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-[13px] ${pick === s.id ? 'border-select bg-[#0f2a30]' : 'border-line bg-panel-2 hover:border-line-2'}`}
+                  className={`flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-[13px] ${pick === s.id ? 'border-select bg-select-bg' : 'border-line bg-panel-2 hover:border-line-2'}`}
                 >
                   <span>
                     {i + 1}. {s.name}
@@ -195,7 +195,7 @@ export default function SimulationLabPage() {
             {activeFaults.length ? (
               <ul className="flex flex-col gap-1">
                 {activeFaults.map(({ id, f }) => (
-                  <li key={id + f} className="flex items-center justify-between rounded border border-[#5a2020] bg-[#2a1212] px-2 py-1">
+                  <li key={id + f} className="flex items-center justify-between rounded border border-fault-line bg-fault-bg px-2 py-1">
                     <span className="font-mono">
                       {id} · {f}
                     </span>

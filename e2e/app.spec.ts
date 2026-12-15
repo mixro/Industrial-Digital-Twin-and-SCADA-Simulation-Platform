@@ -139,3 +139,53 @@ test('documentation links components to the live inspector and pages', async ({ 
   await expect(page).toHaveURL(/\/twin$/);
   await expect(page.getByRole('complementary', { name: 'Equipment inspector' })).toContainText('TK-301');
 });
+
+test.describe('mobile navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('bottom bar scrolls through every page and More toggles the side menu', async ({ page }) => {
+    await openApp(page);
+    const bar = page.getByRole('navigation', { name: 'Quick navigation' });
+    const side = page.getByRole('navigation', { name: 'Departments' });
+    await expect(bar).toBeVisible();
+    await expect(side).toBeHidden();
+    await expect(bar.getByRole('link')).toHaveCount(PAGES.length);
+
+    await bar.getByRole('link', { name: 'Documentation', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('System Documentation');
+    const more = bar.getByRole('button', { name: 'More' });
+    await expect(more).toBeInViewport();
+
+    await more.click();
+    await expect(side).toBeVisible();
+    await side.getByRole('link', { name: 'Utilities', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Utilities');
+    await expect(side).toBeHidden();
+  });
+});
+
+test('top bar switches the theme and folds the side menu, and both are remembered', async ({ page }) => {
+  await openApp(page);
+  const html = page.locator('html');
+  await page.getByRole('button', { name: /Switch to (light|dark) theme/ }).click();
+  const light = await html.evaluate((el) => el.classList.contains('light'));
+  await page.reload();
+  await expect(html).toHaveClass(light ? /light/ : /^(?!.*light)/);
+
+  const side = page.getByRole('navigation', { name: 'Departments' });
+  await page.getByRole('button', { name: 'Hide side menu' }).click();
+  await expect(side.getByText('Plant Overview', { exact: true })).toHaveClass(/sr-only/);
+  await page.reload();
+  await page.getByRole('button', { name: 'Show side menu' }).click();
+  await expect(side.getByText('Plant Overview', { exact: true })).not.toHaveClass(/sr-only/);
+});
+
+test('the app can be installed: manifest, icons and service worker are served', async ({ page, request }) => {
+  await openApp(page);
+  const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+  const manifest = await (await request.get(href!)).json();
+  expect(manifest.display).toBe('standalone');
+  for (const icon of manifest.icons) expect((await request.get(icon.src)).ok()).toBe(true);
+  expect((await request.get('/apple-touch-icon.png')).ok()).toBe(true);
+  expect((await request.get('/sw.js')).ok()).toBe(true);
+});

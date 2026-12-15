@@ -21,10 +21,10 @@ export function MeasurementCard({ tag, label, warnAbove, alarmAbove, warnBelow, 
   const bad = m && m.quality !== 'GOOD';
   const alarm = alarmAbove !== undefined && v > alarmAbove;
   const warn = !alarm && ((warnAbove !== undefined && v > warnAbove) || (warnBelow !== undefined && v < warnBelow));
-  const color = bad || stale ? '#d946ef' : alarm ? '#ef4444' : warn ? '#f59e0b' : '#e6edf3';
+  const color = bad || stale ? 'var(--color-comms)' : alarm ? 'var(--color-fault)' : warn ? 'var(--color-warn)' : 'var(--color-ink)';
   const pct = meta && Number.isFinite(v) ? Math.max(0, Math.min(100, ((v - meta.min) / (meta.max - meta.min)) * 100)) : 0;
   return (
-    <div className={`rounded-md border bg-panel-2 ${compact ? 'p-2' : 'p-3'}`} style={{ borderColor: alarm ? '#7a2020' : warn ? '#7a5a12' : '#1f2a37' }}>
+    <div className={`rounded-md border bg-panel-2 ${compact ? 'p-2' : 'p-3'}`} style={{ borderColor: alarm ? 'var(--color-fault-line)' : warn ? 'var(--color-warn-line)' : 'var(--color-line)' }}>
       <div className="flex items-start justify-between gap-2">
         <div className="text-[11px] leading-tight text-muted">{label ?? meta?.description ?? tag}</div>
         <QualityBadge quality={stale ? 'UNCERTAIN' : m?.quality} />

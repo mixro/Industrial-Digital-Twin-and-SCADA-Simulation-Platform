@@ -29,13 +29,13 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
 
 type BtnTone = 'default' | 'go' | 'stop' | 'warn' | 'danger' | 'ghost' | 'select';
 const TONES: Record<BtnTone, string> = {
-  default: 'border-line-2 bg-raised hover:bg-[#1b2734]',
-  go: 'border-run bg-[#133a24] hover:bg-[#184a2e]',
-  stop: 'border-[#5b6b7c] bg-raised hover:bg-[#1b2734]',
-  warn: 'border-warn bg-[#2a2110] hover:bg-[#3a2d14]',
-  danger: 'border-fault bg-[#3a1616] hover:bg-[#4a1c1c]',
+  default: 'border-line-2 bg-raised hover:bg-raised-hover',
+  go: 'border-run bg-go-bg hover:bg-go-bg-hover',
+  stop: 'border-idle bg-raised hover:bg-raised-hover',
+  warn: 'border-warn bg-warn-bg hover:bg-warn-bg-hover',
+  danger: 'border-fault bg-danger-bg hover:bg-danger-bg-hover',
   ghost: 'border-transparent bg-transparent text-link hover:underline',
-  select: 'border-select bg-[#0f2a30]',
+  select: 'border-select bg-select-bg',
 };
 
 export function Button({
@@ -54,7 +54,7 @@ export function Pill({ active, ...rest }: React.ButtonHTMLAttributes<HTMLButtonE
       type="button"
       aria-pressed={active}
       {...rest}
-      className={`rounded-full border px-3 py-1 text-xs ${active ? 'border-select bg-[#0f2a30] text-ink' : 'border-line-2 bg-panel text-muted hover:text-ink'}`}
+      className={`rounded-full border px-3 py-1 text-xs ${active ? 'border-select bg-select-bg text-ink' : 'border-line-2 bg-panel text-muted hover:text-ink'}`}
     />
   );
 }
@@ -161,7 +161,7 @@ export function SetpointInput({
 
 export function IconButton({ label, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
-    <button type="button" aria-label={label} title={label} {...rest} className="rounded-md border border-line-2 bg-raised p-1.5 text-ink hover:bg-[#1b2734]">
+    <button type="button" aria-label={label} title={label} {...rest} className="rounded-md border border-line-2 bg-raised p-1.5 text-ink hover:bg-raised-hover">
       {children}
     </button>
   );

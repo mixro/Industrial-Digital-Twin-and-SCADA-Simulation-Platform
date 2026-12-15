@@ -39,7 +39,7 @@ export function InspectorDrawer() {
   const related = [...relatedEquipment(id)];
   const controls = controlsFor(id);
   return (
-    <aside aria-label="Equipment inspector" className="flex max-h-[50vh] w-full shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-[#10161e] p-4 lg:max-h-none lg:w-[340px]">
+    <aside aria-label="Equipment inspector" className="flex max-h-[50vh] w-full shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-chrome p-4 lg:max-h-none lg:w-[340px]">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-[11px] tracking-widest text-faint">INSPECTOR</div>
@@ -56,7 +56,7 @@ export function InspectorDrawer() {
         <span className="text-[11px] text-faint">Source SIMULATION</span>
       </div>
       {eq && eq.activeFaults.length > 0 && (
-        <div className="rounded-md border border-fault bg-[#2a1212] px-2 py-1.5 text-xs">Injected faults: {eq.activeFaults.join(', ')}</div>
+        <div className="rounded-md border border-fault bg-fault-bg px-2 py-1.5 text-xs">Injected faults: {eq.activeFaults.join(', ')}</div>
       )}
       {controls && <div className="rounded-md border border-line bg-panel p-3">{controls}</div>}
       {tags.length > 0 && (
@@ -70,7 +70,7 @@ export function InspectorDrawer() {
         <div className="text-xs text-muted">
           <div className="mb-1 font-semibold text-ink">Ratings</div>
           {Object.entries(def.ratings).map(([k, v]) => (
-            <div key={k} className="flex justify-between border-b border-[#1a2430] py-1">
+            <div key={k} className="flex justify-between border-b border-line-soft py-1">
               <span>{k}</span>
               <span className="font-mono text-ink">
                 {v.value} {v.unit}

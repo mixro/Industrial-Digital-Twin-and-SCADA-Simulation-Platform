@@ -26,6 +26,139 @@
   --color-high: #ff8a3d;
   --color-med: #f5c542;
   --color-low: #7cc4ff;
+  --color-transition: #4ade80;
+  /* App chrome and surfaces (switched by the light theme below). */
+  --color-chrome: #10161e;
+  --color-sidebar: #0e141b;
+  --color-hover: #141d27;
+  --color-active: #1a2633;
+  --color-raised-hover: #1b2734;
+  --color-line-soft: #1a2430;
+  --color-canvas: #0d1319;
+  --color-ink-2: #c9d4df;
+  --color-nav-ink: #b7c3cf;
+  --color-nav-muted: #93a3b3;
+  --color-badge: #9cc3ff;
+  --color-idle: #5b6b7c;
+  /* Tinted backgrounds for state buttons and notices. */
+  --color-go-bg: #133a24;
+  --color-go-bg-hover: #184a2e;
+  --color-warn-bg: #2a2110;
+  --color-warn-bg-hover: #3a2d14;
+  --color-danger-bg: #3a1616;
+  --color-danger-bg-hover: #4a1c1c;
+  --color-fault-bg: #2a1212;
+  --color-fault-line: #5a2020;
+  --color-select-bg: #0f2a30;
+  --color-alarm-row: #1d1414;
+  --color-warn-line: #7a5a12;
+  --color-sim-event: #a78bfa;
+}
+
+/* Light theme: same tokens, daylight values. Toggled by html.light (see src/app/theme.ts). */
+html.light {
+  color-scheme: light;
+  --color-bg: #f2f4f7;
+  --color-panel: #ffffff;
+  --color-panel-2: #f7f9fb;
+  --color-raised: #eef2f6;
+  --color-line: #dbe2ea;
+  --color-line-2: #c3cdd8;
+  --color-ink: #0f1a24;
+  --color-muted: #4b5a6a;
+  --color-faint: #66768a;
+  --color-run: #16a34a;
+  --color-stop: #6b7785;
+  --color-warn: #c26a00;
+  --color-fault: #dc2626;
+  --color-comms: #c026d3;
+  --color-select: #0891b2;
+  --color-energized: #b98500;
+  --color-flow: #2563eb;
+  --color-accent: #2563eb;
+  --color-link: #0369a1;
+  --color-crit: #d92626;
+  --color-high: #d9540b;
+  --color-med: #a16207;
+  --color-low: #0369a1;
+  --color-transition: #15803d;
+  --color-chrome: #ffffff;
+  --color-sidebar: #f8fafc;
+  --color-hover: #eef2f6;
+  --color-active: #e1e9f2;
+  --color-raised-hover: #e3e9f0;
+  --color-line-soft: #e6ebf1;
+  --color-canvas: #fbfcfd;
+  --color-ink-2: #243240;
+  --color-nav-ink: #2d3b49;
+  --color-nav-muted: #56677a;
+  --color-badge: #1d4ed8;
+  --color-idle: #8693a2;
+  --color-go-bg: #dcfce7;
+  --color-go-bg-hover: #c6f6d5;
+  --color-warn-bg: #fef3c7;
+  --color-warn-bg-hover: #fde68a;
+  --color-danger-bg: #fee2e2;
+  --color-danger-bg-hover: #fecaca;
+  --color-fault-bg: #fef2f2;
+  --color-fault-line: #fca5a5;
+  --color-select-bg: #e0f7fb;
+  --color-alarm-row: #fff1f1;
+  --color-warn-line: #f2c46b;
+  --color-sim-event: #7c3aed;
+}
+html:not(.light) {
+  color-scheme: dark;
+}
+
+/*
+ * The plant mimic draws with SVG presentation attributes (fill="#16202b" etc.).
+ * In the light theme these rules repaint the neutral surfaces, pipes and labels;
+ * CSS wins over presentation attributes, and this works in every browser.
+ */
+html.light svg {
+  [fill='#16202b'] {
+    fill: #ffffff;
+  }
+  [fill='#0f151c'] {
+    fill: #f4f7fa;
+  }
+  [stroke='#1a2430'] {
+    stroke: #dbe2ea;
+  }
+  [stroke='#2b3a4b'] {
+    stroke: #c3cdd8;
+  }
+  [stroke='#3a4a5c'] {
+    stroke: #b4c0cc;
+  }
+  [stroke='#5b6b7c'] {
+    stroke: #8693a2;
+  }
+  [stroke='#8b97a6'] {
+    stroke: #7b8796;
+  }
+  [fill='#9fb0c0'] {
+    fill: #4b5a6a;
+  }
+  [fill='#7d8d9d'] {
+    fill: #66768a;
+  }
+  [fill='#e6edf3'] {
+    fill: #0f1a24;
+  }
+  [stroke='#facc15'] {
+    stroke: #d4a106;
+  }
+  [fill='#facc15'] {
+    fill: #d4a106;
+  }
+  [stroke='#7cc4ff'] {
+    stroke: #0284c7;
+  }
+  [stroke='#22c55e'] {
+    stroke: #16a34a;
+  }
 }
 
 html,
@@ -35,6 +168,8 @@ body,
 }
 body {
   margin: 0;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);

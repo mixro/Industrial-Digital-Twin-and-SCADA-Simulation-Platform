@@ -7,6 +7,8 @@ export type VisualKind = 'running' | 'stopped' | 'transition' | 'warning' | 'fau
 export interface StateVisual {
   kind: VisualKind;
   color: string;
+  /** Theme-aware CSS colour for HTML text and borders (SVG uses `color`). */
+  css: string;
   glyph: string;
   label: string;
 }
@@ -19,6 +21,15 @@ const C = {
   fault: '#ef4444',
   unknown: '#d946ef',
   info: '#7cc4ff',
+};
+const CSS: Record<VisualKind, string> = {
+  running: 'var(--color-run)',
+  stopped: 'var(--color-stop)',
+  transition: 'var(--color-transition)',
+  warning: 'var(--color-warn)',
+  fault: 'var(--color-fault)',
+  unknown: 'var(--color-comms)',
+  info: 'var(--color-link)',
 };
 const G: Record<VisualKind, string> = { running: '●', stopped: '○', transition: '◐', warning: '▲', fault: '✕', unknown: '?', info: '■' };
 
@@ -65,12 +76,14 @@ const MAP: Record<string, VisualKind> = {
 };
 
 export function stateVisual(state: string | undefined, opts: { breaker?: boolean } = {}): StateVisual {
-  if (!state) return { kind: 'unknown', color: C.unknown, glyph: G.unknown, label: 'UNKNOWN' };
+  if (!state) return { kind: 'unknown', color: C.unknown, css: CSS.unknown, glyph: G.unknown, label: 'UNKNOWN' };
   let kind = MAP[state] ?? 'info';
   // For a breaker, OPEN means de-energized downstream.
   if (opts.breaker && state === 'OPEN') kind = 'stopped';
-  return { kind, color: C[kind], glyph: G[kind], label: state };
+  return { kind, color: C[kind], css: CSS[kind], glyph: G[kind], label: state };
 }
 
 export const PRIORITY_COLOR = { Critical: '#ff5c5c', High: '#ff8a3d', Medium: '#f5c542', Low: '#7cc4ff' } as const;
+/** Theme-aware priority colours for HTML text. */
+export const PRIORITY_CSS = { Critical: 'var(--color-crit)', High: 'var(--color-high)', Medium: 'var(--color-med)', Low: 'var(--color-low)' } as const;
 export const PRIORITY_GLYPH = { Critical: '◆', High: '▲', Medium: '■', Low: '●' } as const;

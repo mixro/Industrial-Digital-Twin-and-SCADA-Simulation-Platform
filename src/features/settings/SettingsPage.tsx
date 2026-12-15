@@ -7,6 +7,13 @@ import { clearTrends, getRetention, RETENTION_OPTIONS, setRetention } from '@/se
 import { PERMISSIONS } from '@sim/commands/permissions';
 import { ALARM_DEFS } from '@sim/alarms/definitions';
 import { DT } from '@sim/engine/engine';
+import { setThemePref, useThemePref, type ThemePref } from '@/app/theme';
+
+const THEMES: [ThemePref, string][] = [
+  ['system', 'Match device'],
+  ['dark', 'Dark (control room)'],
+  ['light', 'Light'],
+];
 
 const ROLES: Role[] = ['Viewer', 'Operator', 'Simulation Engineer', 'Administrator'];
 
@@ -20,6 +27,7 @@ export default function SettingsPage() {
   const [reduce, setReduce] = useState(() => localStorage.getItem('scada.reduceMotion') === '1');
   const [asking, setAsking] = useState(false);
   const [keepRuns, setKeepRuns] = useState(getRetention);
+  const themePref = useThemePref();
 
   useEffect(() => {
     document.documentElement.classList.toggle('reduce-motion', reduce);
@@ -57,7 +65,7 @@ export default function SettingsPage() {
           <table className="mt-3 w-full text-xs">
             <tbody>
               {ROLES.map((r) => (
-                <tr key={r} className="border-t border-[#1a2430]">
+                <tr key={r} className="border-t border-line-soft">
                   <td className="py-1 pr-2 font-semibold">{r}</td>
                   <td className="text-muted">{PERMISSIONS[r].length ? PERMISSIONS[r].join(', ').replaceAll('_', ' ').toLowerCase() : 'view only'}</td>
                 </tr>
@@ -67,11 +75,19 @@ export default function SettingsPage() {
           <p className="mt-2 text-[11px] text-faint">Permissions are enforced inside the simulation engine. A production deployment must enforce them on a server.</p>
         </Card>
         <Card title="Display and accessibility">
+          <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Theme">
+            <span className="text-[13px]">Theme</span>
+            {THEMES.map(([v, label]) => (
+              <Button key={v} size="sm" tone={themePref === v ? 'select' : 'default'} aria-pressed={themePref === v} onClick={() => setThemePref(v)}>
+                {label}
+              </Button>
+            ))}
+          </div>
           <label className="flex items-center gap-2 text-[13px]">
             <input type="checkbox" checked={reduce} onChange={(e) => setReduce(e.target.checked)} />
             Reduce motion (stop rotation, flow and product animation; the OS setting is also respected)
           </label>
-          <div className="mt-3 text-xs text-muted">Units: SI (V, A, kW, m³/h, bar, °C, rpm). Theme: dark control room.</div>
+          <div className="mt-3 text-xs text-muted">Units: SI (V, A, kW, m³/h, bar, °C, rpm). Theme: dark control room or light, also switchable from the top bar.</div>
         </Card>
         <Card title="Simulation and services">
           <dl className="grid grid-cols-[180px_1fr] gap-y-1 text-xs">

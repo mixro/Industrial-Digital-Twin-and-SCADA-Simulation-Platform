@@ -1,11 +1,14 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Pause, Play, X } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Pause, Play, Sun, X } from 'lucide-react';
 import type { Role } from '@/types/contracts';
 import { usePermissions, usePlant } from '@/store/plantStore';
 import { NAV } from '@/app/router/routes';
 import { fmtSimTime } from '@/utils/format';
 import { InspectorDrawer } from '@/components/equipment/InspectorDrawer';
 import { SPEEDS } from '@sim/engine/engine';
+import { AppLogo } from '@/components/brand/AppLogo';
+import { setThemePref, useTheme } from '@/app/theme';
 
 const ROLES: Role[] = ['Viewer', 'Operator', 'Simulation Engineer', 'Administrator'];
 
@@ -23,7 +26,34 @@ function ConnectionBadge() {
   );
 }
 
-function TopBar() {
+const desktopQuery = window.matchMedia('(min-width: 1024px)');
+/** True at the lg breakpoint and up, where the side menu is a column instead of a drawer. */
+const useIsDesktop = () =>
+  useSyncExternalStore(
+    (cb) => {
+      desktopQuery.addEventListener('change', cb);
+      return () => desktopQuery.removeEventListener('change', cb);
+    },
+    () => desktopQuery.matches,
+  );
+
+function ThemeToggle() {
+  const theme = useTheme();
+  const next = theme === 'dark' ? 'light' : 'dark';
+  return (
+    <button
+      type="button"
+      onClick={() => setThemePref(next)}
+      aria-label={`Switch to ${next} theme`}
+      title={`Switch to ${next} theme`}
+      className="rounded-md border border-line-2 bg-raised p-1.5 text-ink hover:bg-raised-hover"
+    >
+      {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+    </button>
+  );
+}
+
+function TopBar({ menuShown, desktop, onToggleMenu }: { menuShown: boolean; desktop: boolean; onToggleMenu: () => void }) {
   const snap = usePlant((s) => s.snapshot);
   const user = usePlant((s) => s.user);
   const setRole = usePlant((s) => s.setRole);
@@ -35,22 +65,33 @@ function TopBar() {
   const unack = alarms.filter((a) => a.state === 'ACTIVE_UNACK' || a.state === 'CLEARED_UNACK').length;
   const critical = alarms.some((a) => a.priority === 'Critical' && a.state === 'ACTIVE_UNACK');
   return (
-    <header className="z-30 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-[#10161e] px-4 py-2.5">
-      <div className="flex items-center gap-2">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" strokeWidth="2" aria-hidden="true">
-          <path d="M3 21h18M5 21V9l5 3V9l5 3V5h4v16" />
-        </svg>
-        <span className="text-[15px] font-bold">Northfield Smart Plant</span>
+    <header className="z-30 flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line bg-chrome pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-x-5 sm:pb-2.5 sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pt-[max(0.625rem,env(safe-area-inset-top))]">
+      <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={onToggleMenu}
+          aria-label={menuShown ? 'Hide side menu' : 'Show side menu'}
+          title={menuShown ? 'Hide side menu' : 'Show side menu'}
+          aria-expanded={menuShown}
+          aria-controls="side-menu"
+          className="-ml-1 rounded-md p-1.5 text-muted hover:bg-hover hover:text-ink"
+        >
+          {desktop ? menuShown ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} /> : <Menu size={18} />}
+        </button>
+        <AppLogo size={26} className="shrink-0 drop-shadow-sm" />
+        <span className="text-[14px] font-bold tracking-tight sm:text-[15px]">Northfield Smart Plant</span>
       </div>
-      <span className="rounded-md border border-accent px-2 py-0.5 text-[11px] font-bold tracking-widest text-[#9cc3ff]" title="All values come from the software simulation engine">
+      <span className="rounded-md border border-accent px-2 py-0.5 text-[11px] font-bold tracking-widest text-badge" title="All values come from the software simulation engine">
         SIMULATION
       </span>
-      <div className="tabular font-mono text-[13px] text-[#c9d4df]" aria-label="Simulation clock">
-        {snap ? fmtSimTime(snap.simTime) : '--:--:--'} · {snap?.speed ?? 1}x
+      <div className="tabular font-mono text-[13px] text-ink-2" aria-label="Simulation clock">
+        {snap ? fmtSimTime(snap.simTime) : '--:--:--'}
+        <span className="hidden sm:inline"> · {snap?.speed ?? 1}x</span>
       </div>
       <ConnectionBadge />
       {snap && !snap.plcOnline && <span className="rounded border border-comms px-2 py-0.5 text-[11px] font-bold text-comms">PLC COMMS LOST</span>}
       <div className="flex items-center gap-1">
+        <ThemeToggle />
         <button
           type="button"
           aria-label={snap?.paused ? 'Resume simulation' : 'Pause simulation'}
@@ -78,20 +119,25 @@ function TopBar() {
           ))}
         </select>
       </div>
-      <div className="flex-1" />
+      <div className="hidden flex-1 sm:block" />
       <button
         type="button"
         onClick={() => navigate('/alarms')}
-        className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-semibold ${unack ? 'border-fault bg-[#3a1616]' : 'border-line-2 bg-raised'}`}
+        className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-semibold sm:px-3 ${unack ? 'border-fault bg-danger-bg' : 'border-line-2 bg-raised'}`}
         aria-label={`${active} active alarms, ${unack} unacknowledged. Open alarms page`}
       >
         <span className={critical ? 'alarm-blink' : ''} aria-hidden="true">
           ▲
         </span>
-        {active} active · {unack} unacked
+        <span className="hidden sm:inline">
+          {active} active · {unack} unacked
+        </span>
+        <span className="tabular sm:hidden" aria-hidden="true">
+          {active} · {unack}
+        </span>
       </button>
       <label className="flex items-center gap-1.5 text-xs text-muted">
-        <span>{user.name}</span>
+        <span className="hidden sm:inline">{user.name}</span>
         <select value={user.role} onChange={(e) => setRole(e.target.value as Role)} className="rounded-md border border-line-2 bg-raised px-2 py-1 text-xs text-ink" aria-label="Role">
           {ROLES.map((r) => (
             <option key={r}>{r}</option>
@@ -106,7 +152,7 @@ function Toasts() {
   const toasts = usePlant((s) => s.toasts);
   const dismiss = usePlant((s) => s.dismiss);
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(420px,calc(100vw-2rem))] flex-col gap-2" role="status" aria-live="polite">
+    <div className="pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-50 lg:bottom-4 flex w-[min(420px,calc(100vw-2rem))] flex-col gap-2" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div
           key={t.id}
@@ -124,37 +170,147 @@ function Toasts() {
   );
 }
 
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] ${isActive ? 'bg-active font-semibold text-ink' : 'text-nav-ink hover:bg-hover'}`;
+
+/**
+ * Side menu: a column on large screens (the top bar button folds it to an icon rail),
+ * a slide-in drawer on smaller ones (opened from the top bar or the bottom bar's More button).
+ */
+function SideNav({ open, collapsed, onClose }: { open: boolean; collapsed: boolean; onClose: () => void }) {
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={`fixed inset-0 z-40 bg-black/60 transition-opacity lg:hidden ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+      />
+      <nav
+        id="side-menu"
+        aria-label="Departments"
+        className={`no-scrollbar fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto overscroll-contain border-r border-line bg-sidebar p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] pt-[max(0.5rem,env(safe-area-inset-top))] shadow-2xl transition-[transform,visibility,width] duration-200 lg:visible lg:static lg:z-auto lg:max-w-none lg:translate-x-0 lg:p-2 lg:shadow-none ${collapsed ? 'lg:w-[3.75rem]' : 'lg:w-56'} ${open ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}
+      >
+        <div className="mb-1 flex items-center justify-between px-2.5 py-1.5 lg:hidden">
+          <span className="text-[11px] font-semibold tracking-widest text-faint">MENU</span>
+          <button type="button" aria-label="Close menu" onClick={onClose} className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-ink">
+            <X size={18} />
+          </button>
+        </div>
+        <ul className="flex flex-col gap-1">
+          {NAV.map(({ path, label, icon: Icon }) => (
+            <li key={path}>
+              <NavLink to={path} end={path === '/'} className={navLinkClass} title={collapsed ? label : undefined}>
+                <Icon size={16} aria-hidden="true" className="shrink-0" />
+                <span className={`truncate ${collapsed ? 'lg:sr-only' : ''}`}>{label}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </>
+  );
+}
+
+/** Mobile-only bottom bar: page icons scroll sideways (scrollbar hidden), More stays pinned on the right and toggles the side menu. */
+function BottomNav({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu: () => void }) {
+  const { pathname } = useLocation();
+  const listRef = useRef<HTMLUListElement>(null);
+  const unack = usePlant((s) => (s.snapshot?.alarms ?? []).filter((a) => a.state === 'ACTIVE_UNACK' || a.state === 'CLEARED_UNACK').length);
+
+  // Keep the current page's icon in view when the route changes.
+  useEffect(() => {
+    const el = listRef.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [pathname]);
+
+  return (
+    <nav aria-label="Quick navigation" className="relative z-[45] flex shrink-0 items-stretch border-t border-line bg-sidebar pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden">
+      <ul ref={listRef} className="no-scrollbar flex min-w-0 flex-1 snap-x overflow-x-auto overscroll-x-contain scroll-px-2 px-1">
+        {NAV.map(({ path, label, short, icon: Icon }) => (
+          <li key={path} className="shrink-0 snap-start">
+            <NavLink
+              to={path}
+              end={path === '/'}
+              aria-label={label}
+              className={({ isActive }) =>
+                `relative flex h-16 w-[4.5rem] flex-col items-center justify-center gap-1 px-1 text-[10.5px] leading-tight ${isActive ? 'font-semibold text-ink' : 'text-nav-muted'}`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span className={`absolute inset-x-3 top-0 h-0.5 rounded-b ${isActive ? 'bg-select' : 'bg-transparent'}`} aria-hidden="true" />
+                  <span className={`relative rounded-full px-3 py-1 ${isActive ? 'bg-active' : ''}`}>
+                    <Icon size={20} aria-hidden="true" />
+                    {path === '/alarms' && unack > 0 && (
+                      <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-fault px-1 text-center text-[9px] font-bold leading-4 text-white" aria-hidden="true">
+                        {unack > 99 ? '99+' : unack}
+                      </span>
+                    )}
+                  </span>
+                  <span className="w-full truncate text-center" aria-hidden="true">
+                    {short ?? label}
+                  </span>
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        onClick={onToggleMenu}
+        aria-label={menuOpen ? 'Close menu' : 'More'}
+        aria-expanded={menuOpen}
+        aria-controls="side-menu"
+        className={`relative flex h-16 w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 border-l border-line text-[10.5px] leading-tight shadow-[-12px_0_12px_-4px_var(--color-sidebar)] ${menuOpen ? 'font-semibold text-ink' : 'text-nav-muted'}`}
+      >
+        <span className={`rounded-full px-3 py-1 ${menuOpen ? 'bg-active' : ''}`}>{menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</span>
+        <span aria-hidden="true">More</span>
+      </button>
+    </nav>
+  );
+}
+
+const COLLAPSE_KEY = 'scada.sideMenuCollapsed';
+
 export function AppShell() {
+  // Phones/tablets: drawer open or closed. Desktop: full menu or folded icon rail (remembered).
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
+  const desktop = useIsDesktop();
+  const toggleFromTopBar = () => {
+    if (desktop) {
+      setCollapsed((c) => {
+        localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
+        return !c;
+      });
+    } else setMenuOpen((o) => !o);
+  };
+  const { pathname } = useLocation();
+
+  // Close the mobile menu after navigating, and on Escape.
+  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-panel focus:p-2">
         Skip to content
       </a>
-      <TopBar />
+      <TopBar menuShown={desktop ? !collapsed : menuOpen} desktop={desktop} onToggleMenu={toggleFromTopBar} />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <nav aria-label="Departments" className="no-scrollbar shrink-0 border-b border-line bg-[#0e141b] p-2 lg:w-56 lg:overflow-y-auto lg:overscroll-contain lg:border-b-0 lg:border-r">
-          <ul className="no-scrollbar flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-            {NAV.map(({ path, label, icon: Icon }) => (
-              <li key={path} className="shrink-0">
-                <NavLink
-                  to={path}
-                  end={path === '/'}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] ${isActive ? 'bg-[#1a2633] font-semibold text-white' : 'text-[#b7c3cf] hover:bg-[#141d27]'}`
-                  }
-                >
-                  <Icon size={16} aria-hidden="true" />
-                  {label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <SideNav open={menuOpen} collapsed={collapsed} onClose={() => setMenuOpen(false)} />
         <main id="main" className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:p-5">
           <Outlet />
         </main>
         <InspectorDrawer />
       </div>
+      <BottomNav menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((o) => !o)} />
       <Toasts />
     </div>
   );
