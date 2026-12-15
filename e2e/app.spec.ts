@@ -163,3 +163,29 @@ test.describe('mobile navigation', () => {
     await expect(side).toBeHidden();
   });
 });
+
+test('top bar switches the theme and folds the side menu, and both are remembered', async ({ page }) => {
+  await openApp(page);
+  const html = page.locator('html');
+  await page.getByRole('button', { name: /Switch to (light|dark) theme/ }).click();
+  const light = await html.evaluate((el) => el.classList.contains('light'));
+  await page.reload();
+  await expect(html).toHaveClass(light ? /light/ : /^(?!.*light)/);
+
+  const side = page.getByRole('navigation', { name: 'Departments' });
+  await page.getByRole('button', { name: 'Hide side menu' }).click();
+  await expect(side.getByText('Plant Overview', { exact: true })).toHaveClass(/sr-only/);
+  await page.reload();
+  await page.getByRole('button', { name: 'Show side menu' }).click();
+  await expect(side.getByText('Plant Overview', { exact: true })).not.toHaveClass(/sr-only/);
+});
+
+test('the app can be installed: manifest, icons and service worker are served', async ({ page, request }) => {
+  await openApp(page);
+  const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+  const manifest = await (await request.get(href!)).json();
+  expect(manifest.display).toBe('standalone');
+  for (const icon of manifest.icons) expect((await request.get(icon.src)).ok()).toBe(true);
+  expect((await request.get('/apple-touch-icon.png')).ok()).toBe(true);
+  expect((await request.get('/sw.js')).ok()).toBe(true);
+});

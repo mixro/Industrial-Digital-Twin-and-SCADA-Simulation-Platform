@@ -33,7 +33,7 @@ function LimitRow({ alarmKey }: { alarmKey: string }) {
     }
   };
   return (
-    <tr className="border-t border-[#1a2430]">
+    <tr className="border-t border-line-soft">
       <td className="py-1.5 pr-2">
         <div>{def.name}</div>
         <div className="text-[11px] text-faint">
@@ -345,7 +345,7 @@ export default function EquipmentPage() {
                     </tr>
                   )}
                   {list.map((e) => (
-                    <tr key={e.id} className={`border-t border-[#1a2430] ${selected === e.id ? 'bg-[#0f2a30]' : ''}`}>
+                    <tr key={e.id} className={`border-t border-line-soft ${selected === e.id ? 'bg-select-bg' : ''}`}>
                       <td className="px-2 py-1.5">
                         <button type="button" className="font-mono text-link hover:underline" onClick={() => select(e.id)}>
                           {e.id}

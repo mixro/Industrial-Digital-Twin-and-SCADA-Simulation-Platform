@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2AA8FF"/>
+      <stop offset="1" stop-color="#3C3FD8"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#shine)"/>
+  <g transform="translate(512 512) scale(0.76) translate(-482 -504)">
+    <path d="M232 548V400L372 320V400L512 320V400L652 320V220H732V548Z" fill="#fff"/>
+    <clipPath id="twin"><path d="M232 584.0V675.8L372 725.4V675.8L512 725.4V675.8L652 725.4V787.4H732V584.0Z"/></clipPath>
+    <g clip-path="url(#twin)" fill="#fff"><rect x="200" y="584" width="560" height="16" fill-opacity="0.62"/><rect x="200" y="612" width="560" height="16" fill-opacity="0.57"/><rect x="200" y="640" width="560" height="16" fill-opacity="0.52"/><rect x="200" y="668" width="560" height="16" fill-opacity="0.47"/><rect x="200" y="696" width="560" height="16" fill-opacity="0.42"/><rect x="200" y="724" width="560" height="16" fill-opacity="0.37"/><rect x="200" y="752" width="560" height="16" fill-opacity="0.32"/><rect x="200" y="780" width="560" height="16" fill-opacity="0.27"/></g>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -8,9 +8,30 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
     <title>Industrial Digital Twin &amp; SCADA Simulator</title>
     <meta name="description" content="A live industrial plant simulator in the browser: run power, motors, water, production line, thermal and utility equipment, inject faults and watch alarms, interlocks and protections respond." />
-    <meta name="theme-color" content="#0b1220" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#10161e" />
+    <meta name="color-scheme" content="dark light" />
+
+    <!-- Installable app (Add to Home Screen / Install app): runs standalone, without browser bars -->
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <meta name="application-name" content="Smart Plant" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Smart Plant" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+    <!-- Apply the saved light/dark theme before first paint (no flash). Kept in sync with src/app/theme.ts. -->
+    <script>
+      (function () {
+        try {
+          var p = localStorage.getItem('scada.theme') || 'system';
+          var light = p === 'light' || (p === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches);
+          if (light) document.documentElement.classList.add('light');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#ffffff' : '#10161e');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="canonical" href="%SITE_URL%/" />
 
     <!-- Link previews (WhatsApp, Facebook, LinkedIn, Slack, Discord): Open Graph -->

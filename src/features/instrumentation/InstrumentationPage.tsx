@@ -63,11 +63,11 @@ export default function InstrumentationPage() {
                 const v = snap?.values[il.tag]?.value;
                 const on = v !== undefined && il.active(v);
                 return (
-                  <tr key={il.id} className="border-t border-[#1a2430]">
+                  <tr key={il.id} className="border-t border-line-soft">
                     <td className="px-2 py-1.5 font-mono">{il.id}</td>
                     <td>{il.text}</td>
                     <td className="text-muted">{il.acts}</td>
-                    <td className="font-semibold" style={{ color: on ? '#f59e0b' : '#22c55e' }}>
+                    <td className="font-semibold" style={{ color: on ? 'var(--color-warn)' : 'var(--color-run)' }}>
                       {on ? '▲ ACTIVE' : '● Healthy'}
                     </td>
                   </tr>
@@ -107,7 +107,7 @@ export default function InstrumentationPage() {
                 const num = typeof m?.value === 'number' ? m.value : NaN;
                 const raw = t.signal === 'analog' ? `${fmtNum(4 + (16 * (num - t.min)) / (t.max - t.min), 2)} mA` : m?.value ? '24 V' : '0 V';
                 return (
-                  <tr key={t.tag} className="border-t border-[#1a2430]">
+                  <tr key={t.tag} className="border-t border-line-soft">
                     <td className="px-2 py-1 font-mono">{t.tag}</td>
                     <td>{t.io}</td>
                     <td className="font-mono">{t.equipmentId}</td>

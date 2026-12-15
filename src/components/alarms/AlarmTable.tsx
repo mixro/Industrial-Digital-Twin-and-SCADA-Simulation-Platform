@@ -1,6 +1,6 @@
 import type { Alarm, PlantEvent } from '@/types/contracts';
 import { usePermissions, usePlant } from '@/store/plantStore';
-import { PRIORITY_COLOR, PRIORITY_GLYPH } from '@/utils/stateVisual';
+import { PRIORITY_CSS, PRIORITY_GLYPH } from '@/utils/stateVisual';
 import { fmtNum, fmtSimTime } from '@/utils/format';
 import { Button, EmptyState } from '@/components/common/ui';
 
@@ -36,8 +36,8 @@ export function AlarmTable({ alarms, compact, readOnly }: { alarms: Alarm[]; com
           {alarms.map((a) => {
             const unackActive = a.state === 'ACTIVE_UNACK';
             return (
-              <tr key={`${a.id}@${a.raisedAt}`} className="border-t border-[#1a2430]" style={{ background: unackActive ? '#1d1414' : undefined }}>
-                <td className="px-2 py-1.5 font-bold" style={{ color: PRIORITY_COLOR[a.priority] }}>
+              <tr key={`${a.id}@${a.raisedAt}`} className="border-t border-line-soft" style={{ background: unackActive ? 'var(--color-alarm-row)' : undefined }}>
+                <td className="px-2 py-1.5 font-bold" style={{ color: PRIORITY_CSS[a.priority] }}>
                   <span className={unackActive ? 'alarm-blink' : ''} aria-hidden="true">
                     {PRIORITY_GLYPH[a.priority]}
                   </span>{' '}
@@ -77,13 +77,13 @@ export function AlarmTable({ alarms, compact, readOnly }: { alarms: Alarm[]; com
 }
 
 const EVENT_COLOR: Record<PlantEvent['type'], string> = {
-  EQUIPMENT: '#9fb0c0',
-  COMMAND: '#7cc4ff',
-  ALARM: '#f5c542',
-  FAULT: '#ef4444',
-  INTERLOCK: '#f59e0b',
-  PROTECTION: '#ff8a3d',
-  SIMULATION: '#a78bfa',
+  EQUIPMENT: 'var(--color-muted)',
+  COMMAND: 'var(--color-link)',
+  ALARM: 'var(--color-med)',
+  FAULT: 'var(--color-fault)',
+  INTERLOCK: 'var(--color-warn)',
+  PROTECTION: 'var(--color-high)',
+  SIMULATION: 'var(--color-sim-event)',
 };
 
 export function EventTimeline({ events, limit = 50 }: { events: PlantEvent[]; limit?: number }) {
@@ -91,7 +91,7 @@ export function EventTimeline({ events, limit = 50 }: { events: PlantEvent[]; li
   return (
     <ol className="flex flex-col">
       {events.slice(0, limit).map((e) => (
-        <li key={`${e.id}@${e.simTime}`} className="flex gap-3 border-b border-[#1a2430] py-1.5 text-xs">
+        <li key={`${e.id}@${e.simTime}`} className="flex gap-3 border-b border-line-soft py-1.5 text-xs">
           <span className="shrink-0 font-mono text-faint">{fmtSimTime(e.simTime)}</span>
           <span className="w-20 shrink-0 font-semibold" style={{ color: EVENT_COLOR[e.type] }}>
             {e.type}

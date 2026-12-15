@@ -14,7 +14,7 @@ function Kpi({ label, value, unit, sub, tone }: { label: string; value: string; 
   return (
     <div className="rounded-lg border border-line bg-panel px-4 py-3">
       <div className="text-xs text-muted">{label}</div>
-      <div className="tabular mt-1 font-mono text-2xl font-semibold" style={{ color: tone ?? '#e6edf3' }}>
+      <div className="tabular mt-1 font-mono text-2xl font-semibold" style={{ color: tone ?? 'var(--color-ink)' }}>
         {value} {unit && <span className="text-xs font-normal text-muted">{unit}</span>}
       </div>
       {sub && <div className="mt-0.5 text-[11px] text-faint">{sub}</div>}
@@ -30,7 +30,7 @@ function DepartmentCard({ dept }: { dept: DepartmentId }) {
   const kinds = ids.map((id) => stateVisual(snap?.equipment[id]?.state).kind);
   const alarms = (snap?.alarms ?? []).filter((a) => a.department === dept && a.state.startsWith('ACTIVE'));
   const status = kinds.includes('fault') || alarms.some((a) => a.priority === 'Critical' || a.priority === 'High') ? 'Fault' : kinds.includes('warning') || alarms.length ? 'Warning' : kinds.includes('unknown') ? 'Unknown' : 'Normal';
-  const color = { Fault: '#ef4444', Warning: '#f59e0b', Normal: '#22c55e', Unknown: '#d946ef' }[status];
+  const color = { Fault: 'var(--color-fault)', Warning: 'var(--color-warn)', Normal: 'var(--color-run)', Unknown: 'var(--color-comms)' }[status];
   const glyph = { Fault: '✕', Warning: '▲', Normal: '●', Unknown: '?' }[status];
   return (
     <Link to={DEPT_PATH[dept]} className="flex flex-col gap-1 rounded-lg border border-line bg-panel px-4 py-3 hover:border-line-2">
@@ -57,17 +57,17 @@ export default function OverviewPage() {
         title="Plant Overview"
         subtitle={
           <>
-            Plant status: <b style={{ color: plantStatus === 'Running' ? '#22c55e' : '#ef4444' }}>{plantStatus}</b> · Operating mode SIMULATION
+            Plant status: <b style={{ color: plantStatus === 'Running' ? 'var(--color-run)' : 'var(--color-fault)' }}>{plantStatus}</b> · Operating mode SIMULATION
           </>
         }
       />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
         <Kpi label="Plant demand" value={fmtNum(k?.demandKw ?? NaN, 1)} unit="kW" sub={`PF ${fmtNum(Number(snap?.values.BUS01_PF?.value ?? NaN), 2)} · ${fmtNum(Number(snap?.values.BUS01_S?.value ?? NaN), 0)} kVA`} />
         <Kpi label="Energy since start" value={fmtNum(k?.energyKwh ?? NaN, 1)} unit="kWh" sub="Integrated from kW" />
-        <Kpi label="Production rate" value={fmtNum(k?.productionRate ?? NaN, 0)} unit="u/h" sub="PE-102 counts, last 60 s" tone={k && k.productionRate === 0 ? '#f59e0b' : undefined} />
+        <Kpi label="Production rate" value={fmtNum(k?.productionRate ?? NaN, 0)} unit="u/h" sub="PE-102 counts, last 60 s" tone={k && k.productionRate === 0 ? 'var(--color-warn)' : undefined} />
         <Kpi label="Good units produced" value={fmtNum(k?.produced ?? NaN, 0)} sub={`${k?.rejected ?? 0} rejected by DV-101`} />
-        <Kpi label="Equipment running" value={`${k?.running ?? 0} / ${k?.equipmentTotal ?? 0}`} sub={`${k?.stopped ?? 0} stopped · ${k?.faulted ?? 0} faulted · ${k?.unavailable ?? 0} unavailable`} tone={k?.faulted ? '#f59e0b' : undefined} />
-        <Kpi label="Active alarms" value={String(alarms.filter((a) => a.state.startsWith('ACTIVE')).length)} sub={`${alarms.filter((a) => a.state.endsWith('UNACK')).length} unacknowledged`} tone={alarms.length ? '#ff8a3d' : '#22c55e'} />
+        <Kpi label="Equipment running" value={`${k?.running ?? 0} / ${k?.equipmentTotal ?? 0}`} sub={`${k?.stopped ?? 0} stopped · ${k?.faulted ?? 0} faulted · ${k?.unavailable ?? 0} unavailable`} tone={k?.faulted ? 'var(--color-warn)' : undefined} />
+        <Kpi label="Active alarms" value={String(alarms.filter((a) => a.state.startsWith('ACTIVE')).length)} sub={`${alarms.filter((a) => a.state.endsWith('UNACK')).length} unacknowledged`} tone={alarms.length ? 'var(--color-high)' : 'var(--color-run)'} />
       </div>
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <Card title="Plant process map" actions={<Link to="/twin" className="text-xs text-link hover:underline">Open digital twin →</Link>}>

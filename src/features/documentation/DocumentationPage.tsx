@@ -11,7 +11,7 @@ import { ALARM_DEFS } from '@sim/alarms/definitions';
 import { SCENARIOS } from '@sim/scenarios/scenarios';
 import { TAG_DEFS } from '@sim/plant/tags';
 import { PERMISSIONS } from '@sim/commands/permissions';
-import { PRIORITY_COLOR } from '@/utils/stateVisual';
+import { PRIORITY_CSS } from '@/utils/stateVisual';
 import { COMPONENT_NOTES, DEPT_DOCS, FAQ, GLOSSARY, INTERLOCKS, PAGE_DOCS } from './content';
 
 const DEPTS: DepartmentId[] = ['electrical', 'motors', 'fluid', 'production', 'thermal', 'utilities', 'instrumentation'];
@@ -219,7 +219,7 @@ export default function DocumentationPage() {
             </thead>
             <tbody>
               {ROLES.map((r) => (
-                <tr key={r.role} className="border-t border-[#1a2430] align-top">
+                <tr key={r.role} className="border-t border-line-soft align-top">
                   <td className="py-1.5 pr-3 font-semibold text-ink">{r.role}</td>
                   <td className="pr-3">{r.summary}</td>
                   <td className="font-mono text-[11px]">{PERMISSIONS[r.role].length ? PERMISSIONS[r.role].join(', ') : 'none'}</td>
@@ -406,12 +406,12 @@ export default function DocumentationPage() {
             </thead>
             <tbody>
               {ALARM_DEFS.map((a) => (
-                <tr key={a.key} className="border-t border-[#1a2430] align-top">
+                <tr key={a.key} className="border-t border-line-soft align-top">
                   <td className="py-1.5 pr-3 text-ink">{a.name}</td>
                   <td className="pr-3">
                     <EquipmentLink id={a.equipmentId} />
                   </td>
-                  <td className="pr-3" style={{ color: PRIORITY_COLOR[a.priority] }}>
+                  <td className="pr-3" style={{ color: PRIORITY_CSS[a.priority] }}>
                     {a.priority}
                   </td>
                   <td className="whitespace-nowrap pr-3 font-mono">{a.kind === 'state' ? 'state' : `${a.kind === 'high' ? '>' : '<'} ${a.threshold} ${a.unit}`}</td>
@@ -445,8 +445,8 @@ export default function DocumentationPage() {
         </div>
         <MimicLegend />
         <p>
-          Breakers follow the control-room convention: <b style={{ color: '#ef4444' }}>red = closed (live)</b>, <b style={{ color: '#22c55e' }}>green = open</b>, <b style={{ color: '#f59e0b' }}>amber = tripped</b>. Alarm priorities:{' '}
-          {Object.entries(PRIORITY_COLOR).map(([p, c]) => (
+          Breakers follow the control-room convention: <b style={{ color: 'var(--color-fault)' }}>red = closed (live)</b>, <b style={{ color: 'var(--color-run)' }}>green = open</b>, <b style={{ color: 'var(--color-warn)' }}>amber = tripped</b>. Alarm priorities:{' '}
+          {Object.entries(PRIORITY_CSS).map(([p, c]) => (
             <b key={p} className="mr-2" style={{ color: c }}>
               {p}
             </b>
