@@ -4,6 +4,7 @@ import { go, mimicItem, openApp, setRole, setSpeed } from './helpers';
 const PAGES = [
   ['Plant Overview', 'Plant Overview'],
   ['Digital Twin', 'Digital Twin · Plant Mimic'],
+  ['3D Plant', '3D Plant'],
   ['Electrical Power', 'Electrical Power & Distribution'],
   ['Motors & Drives', 'Motor Control & Electric Drives'],
   ['Water & Fluid', 'Water, Pumping & Fluid Systems'],
@@ -12,8 +13,9 @@ const PAGES = [
   ['Utilities', 'Utilities'],
   ['Instrumentation', 'Instrumentation & Automation'],
   ['Alarms & Events', 'Alarms & Events'],
-  ['Simulation Lab', 'Simulation Laboratory'],
   ['Trends & Analytics', 'Trends & Analytics'],
+  ['Learn', 'Learn'],
+  ['Simulation Lab', 'Simulation Laboratory'],
   ['Equipment Registry', 'Equipment Registry'],
   ['System Settings', 'System Settings'],
   ['Documentation', 'System Documentation'],
@@ -138,6 +140,64 @@ test('documentation links components to the live inspector and pages', async ({ 
   await page.locator('#c-TK-301').getByRole('button', { name: 'Show on Digital Twin' }).click();
   await expect(page).toHaveURL(/\/twin$/);
   await expect(page.getByRole('complementary', { name: 'Equipment inspector' })).toContainText('TK-301');
+});
+
+test('3D plant: every equipment item is in the model and opens the inspector', async ({ page }) => {
+  await openApp(page, '/plant-3d');
+  const goTo = page.getByLabel('Go to equipment');
+  await expect(goTo).toBeEnabled({ timeout: 40_000 });
+  await expect(page.getByRole('group', { name: '3D plant model' }).locator('canvas')).toBeVisible();
+  // The 31 items of the plant definition plus the placeholder.
+  await expect(goTo.locator('option')).toHaveCount(32);
+  await goTo.selectOption('TK-301');
+  await expect(page.getByRole('complementary', { name: 'Equipment inspector' })).toContainText('TK-301');
+  await expect(page.getByRole('button', { name: /^TK-301 Heated process vessel/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Cooling tower', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Cooling tower', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('side menu groups fold, keep the current page visible and are remembered', async ({ page }) => {
+  await openApp(page, '/lab');
+  const side = page.getByRole('navigation', { name: 'Departments' });
+  const learn = side.getByRole('list', { name: 'Learn' });
+  await expect(learn.getByRole('link')).toHaveText(['Learn', 'Simulation Lab']);
+  await side.getByRole('button', { name: 'Learn' }).click();
+  await expect(learn.getByRole('link')).toHaveText(['Simulation Lab']);
+  await page.reload();
+  await expect(side.getByRole('button', { name: 'Learn' })).toHaveAttribute('aria-expanded', 'false');
+  await side.getByRole('button', { name: 'Learn' }).click();
+  await expect(learn.getByRole('link')).toHaveCount(2);
+});
+
+test('learn: a lesson follows you to other pages, checks the task on the live plant and ends with a question', async ({ page }) => {
+  await openApp(page, '/learn');
+  await page.getByRole('button', { name: 'Start Drive the production line' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Drive the production line');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Open Motors & Drives' }).click();
+
+  const guide = page.getByRole('complementary', { name: 'Lesson guide' });
+  await expect(guide).toContainText('Slow the line down');
+  await guide.getByRole('button', { name: 'Inspect M-101' }).click();
+  const inspector = page.getByRole('complementary', { name: 'Equipment inspector' });
+  await expect(guide.getByText('Your task:')).toBeVisible();
+  await inspector.getByRole('spinbutton').fill('30');
+  await inspector.getByRole('button', { name: 'Apply' }).click();
+  await expect(guide.getByText('Task done:')).toBeVisible({ timeout: 20_000 });
+
+  await page.reload();
+  await expect(guide).toContainText('Slow the line down');
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await guide.getByRole('link', { name: 'Question' }).click();
+  await page.getByLabel('800 rpm').check();
+  await expect(page.getByText('Not quite')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Finish/ })).toBeDisabled();
+  await page.getByLabel('1,200 rpm').check();
+  await page.getByRole('button', { name: /^Finish/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Move and control water');
+  await page.getByRole('link', { name: 'All lessons' }).click();
+  await expect(page.getByText('1 of 14 lessons finished')).toBeVisible();
 });
 
 test.describe('mobile navigation', () => {

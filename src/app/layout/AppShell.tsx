@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Pause, Play, Sun, X } from 'lucide-react';
+import { ChevronDown, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pause, Play, Sun, X } from 'lucide-react';
 import type { Role } from '@/types/contracts';
 import { usePermissions, usePlant } from '@/store/plantStore';
-import { NAV } from '@/app/router/routes';
+import { NAV_GROUPS, type NavGroup } from '@/app/router/routes';
 import { fmtSimTime } from '@/utils/format';
 import { InspectorDrawer } from '@/components/equipment/InspectorDrawer';
 import { SPEEDS } from '@sim/engine/engine';
 import { AppLogo } from '@/components/brand/AppLogo';
 import { setThemePref, useTheme } from '@/app/theme';
+import { LearnCoach, LearnTracker } from '@/features/learn/LearnCoach';
 
 const ROLES: Role[] = ['Viewer', 'Operator', 'Simulation Engineer', 'Administrator'];
 
@@ -152,7 +153,7 @@ function Toasts() {
   const toasts = usePlant((s) => s.toasts);
   const dismiss = usePlant((s) => s.dismiss);
   return (
-    <div className="pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-50 lg:bottom-4 flex w-[min(420px,calc(100vw-2rem))] flex-col gap-2" role="status" aria-live="polite">
+    <div className="pointer-events-none absolute bottom-4 right-4 flex w-[min(420px,calc(100vw-2rem))] flex-col gap-2" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div
           key={t.id}
@@ -173,11 +174,57 @@ function Toasts() {
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] ${isActive ? 'bg-active font-semibold text-ink' : 'text-nav-ink hover:bg-hover'}`;
 
+const GROUPS_KEY = 'scada.sideMenuClosedGroups';
+const loadClosedGroups = (): string[] => {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(GROUPS_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+
+/** One titled group of the side menu. A closed group still shows the page you are on; the icon rail always shows every icon. */
+function SideNavGroup({ group, rail, closed, onToggle }: { group: NavGroup; rail: boolean; closed: boolean; onToggle: () => void }) {
+  const { pathname } = useLocation();
+  const isCurrent = (path: string) => (path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`));
+  return (
+    <div className={rail ? 'lg:border-t lg:border-line lg:pt-2 lg:first:border-t-0 lg:first:pt-0' : ''}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={!closed}
+        aria-controls={`nav-group-${group.id}`}
+        className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint hover:text-ink ${rail ? 'lg:hidden' : ''}`}
+      >
+        {group.label}
+        <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${closed ? '-rotate-90' : ''}`} />
+      </button>
+      <ul id={`nav-group-${group.id}`} aria-label={group.label} className="flex flex-col gap-0.5">
+        {group.items.map(({ path, label, icon: Icon }) => (
+          <li key={path} className={closed && !isCurrent(path) ? (rail ? 'hidden lg:block' : 'hidden') : ''}>
+            <NavLink to={path} end={path === '/'} className={navLinkClass} title={rail ? label : undefined}>
+              <Icon size={16} aria-hidden="true" className="shrink-0" />
+              <span className={`truncate ${rail ? 'lg:sr-only' : ''}`}>{label}</span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * Side menu: a column on large screens (the top bar button folds it to an icon rail),
  * a slide-in drawer on smaller ones (opened from the top bar or the bottom bar's More button).
  */
 function SideNav({ open, collapsed, onClose }: { open: boolean; collapsed: boolean; onClose: () => void }) {
+  const [closedGroups, setClosedGroups] = useState(loadClosedGroups);
+  const toggleGroup = (id: string) => {
+    const next = closedGroups.includes(id) ? closedGroups.filter((g) => g !== id) : [...closedGroups, id];
+    localStorage.setItem(GROUPS_KEY, JSON.stringify(next));
+    setClosedGroups(next);
+  };
   return (
     <>
       <div
@@ -196,16 +243,11 @@ function SideNav({ open, collapsed, onClose }: { open: boolean; collapsed: boole
             <X size={18} />
           </button>
         </div>
-        <ul className="flex flex-col gap-1">
-          {NAV.map(({ path, label, icon: Icon }) => (
-            <li key={path}>
-              <NavLink to={path} end={path === '/'} className={navLinkClass} title={collapsed ? label : undefined}>
-                <Icon size={16} aria-hidden="true" className="shrink-0" />
-                <span className={`truncate ${collapsed ? 'lg:sr-only' : ''}`}>{label}</span>
-              </NavLink>
-            </li>
+        <div className="flex flex-col gap-2">
+          {NAV_GROUPS.map((g) => (
+            <SideNavGroup key={g.id} group={g} rail={collapsed} closed={closedGroups.includes(g.id)} onToggle={() => toggleGroup(g.id)} />
           ))}
-        </ul>
+        </div>
       </nav>
     </>
   );
@@ -226,8 +268,8 @@ function BottomNav({ menuOpen, onToggleMenu }: { menuOpen: boolean; onToggleMenu
   return (
     <nav aria-label="Quick navigation" className="relative z-[45] flex shrink-0 items-stretch border-t border-line bg-sidebar pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden">
       <ul ref={listRef} className="no-scrollbar flex min-w-0 flex-1 snap-x overflow-x-auto overscroll-x-contain scroll-px-2 px-1">
-        {NAV.map(({ path, label, short, icon: Icon }) => (
-          <li key={path} className="shrink-0 snap-start">
+        {NAV_GROUPS.flatMap((g, gi) => g.items.map((item, i) => ({ ...item, startsGroup: gi > 0 && i === 0 }))).map(({ path, label, short, icon: Icon, startsGroup }) => (
+          <li key={path} className={`shrink-0 snap-start ${startsGroup ? 'border-l border-line' : ''}`}>
             <NavLink
               to={path}
               end={path === '/'}
@@ -305,13 +347,20 @@ export function AppShell() {
       <TopBar menuShown={desktop ? !collapsed : menuOpen} desktop={desktop} onToggleMenu={toggleFromTopBar} />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <SideNav open={menuOpen} collapsed={collapsed} onClose={() => setMenuOpen(false)} />
-        <main id="main" className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:p-5">
-          <Outlet />
-        </main>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <main id="main" className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:p-5">
+            <Outlet />
+          </main>
+          {/* Zero-height anchor: messages sit above the lesson guide and the bottom bar, never on top of them. */}
+          <div className="relative z-30 h-0">
+            <Toasts />
+          </div>
+          <LearnCoach desktop={desktop} />
+        </div>
         <InspectorDrawer />
       </div>
       <BottomNav menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((o) => !o)} />
-      <Toasts />
+      <LearnTracker />
     </div>
   );
 }

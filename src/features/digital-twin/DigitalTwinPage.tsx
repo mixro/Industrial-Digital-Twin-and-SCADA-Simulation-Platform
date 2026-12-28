@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Box } from 'lucide-react';
 import type { DepartmentId } from '@/types/contracts';
 import { usePlant } from '@/store/plantStore';
 import { Card, PageHeader, Pill } from '@/components/common/ui';
@@ -47,6 +49,9 @@ export default function DigitalTwinPage() {
         <Pill active={compact} onClick={() => setCompact(!compact)}>
           Simplified view
         </Pill>
+        <Link to="/plant-3d" className="flex items-center gap-1 text-xs text-link hover:underline">
+          <Box size={14} aria-hidden="true" /> Open in 3D
+        </Link>
       </PageHeader>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Department filter">
         {FILTERS.map((f) => (

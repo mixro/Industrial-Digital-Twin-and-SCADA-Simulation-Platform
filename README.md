@@ -19,6 +19,10 @@ Requires Node 20.19 or newer.
 | `npm test`                           | Vitest: engineering models, state machines and engine scenarios |
 | `npm run lint` / `npm run typecheck` | ESLint and TypeScript                                           |
 
+## Learn the plant step by step
+
+Open **Learn** in the side menu. Fourteen short lessons explain the platform, each part of the plant and how to handle faults. Tasks are checked against the live simulation, and a guide stays on screen while you move between pages. Lesson text is in `src/features/learn/lessons.ts`; its tests play the operating and fault lessons on the real engine, so run them after changing the plant.
+
 ## Try the demo
 
 1. Open **Plant Overview**: the plant starts in normal production (seed 4217).
@@ -28,6 +32,10 @@ Requires Node 20.19 or newer.
 5. Acknowledge the alarm in **Alarms & Events**, wait for the motor to cool below 60 %, then reset and restart M-101 from its faceplate on the **Digital Twin**.
 
 Switch to **Viewer** to see every command rejected, or inject _Controller communication loss_ to see values freeze with BAD quality.
+
+## 3D plant
+
+**3D Plant** (`/plant-3d`) shows the whole plant as a realistic 3D model built with [three.js](https://threejs.org). It reads the same snapshots as the 2D mimic, so tank levels, valve positions, rotating machines, products, alarms, generator exhaust and the lighting all follow the simulation. Geometry and textures are generated in code (`src/features/plant-3d/scene/`), so there are no model files to download. It needs WebGL 2 and lowers its own resolution on slow devices.
 
 ## Deploying on Netlify
 
