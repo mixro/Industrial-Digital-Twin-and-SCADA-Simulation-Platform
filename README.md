@@ -29,6 +29,10 @@ Requires Node 20.19 or newer.
 
 Switch to **Viewer** to see every command rejected, or inject _Controller communication loss_ to see values freeze with BAD quality.
 
+## 3D plant
+
+**3D Plant** (`/plant-3d`) shows the whole plant as a realistic 3D model built with [three.js](https://threejs.org). It reads the same snapshots as the 2D mimic, so tank levels, valve positions, rotating machines, products, alarms, generator exhaust and the lighting all follow the simulation. Geometry and textures are generated in code (`src/features/plant-3d/scene/`), so there are no model files to download. It needs WebGL 2 and lowers its own resolution on slow devices.
+
 ## Deploying on Netlify
 
 `netlify.toml` sets the build (`npm run build`, publish `dist`, Node 22) and a single-page-app fallback, so refreshing or opening a link such as `/twin` or `/docs` loads the app instead of Netlify's "Page not found". `public/_redirects` holds the same rule for drag-and-drop deploys of `dist`. Netlify's site URL is used for the link-preview tags automatically.

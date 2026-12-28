@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, BookOpen, Boxes, Cpu, Droplets, Factory, FlaskConical, Gauge, LayoutDashboard, LineChart, Network, Settings, Thermometer, Wind, Zap } from 'lucide-react';
+import { Activity, AlertTriangle, BookOpen, Box, Boxes, Cpu, Droplets, Factory, FlaskConical, Gauge, LayoutDashboard, LineChart, Network, Settings, Thermometer, Wind, Zap } from 'lucide-react';
 import type { DepartmentId } from '@/types/contracts';
 
 export interface NavItem {
@@ -13,6 +13,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { path: '/', label: 'Plant Overview', short: 'Overview', icon: LayoutDashboard },
   { path: '/twin', label: 'Digital Twin', short: 'Twin', icon: Network },
+  { path: '/plant-3d', label: '3D Plant', short: '3D', icon: Box },
   { path: '/electrical', label: 'Electrical Power', short: 'Electrical', icon: Zap, department: 'electrical' },
   { path: '/motors', label: 'Motors & Drives', short: 'Motors', icon: Gauge, department: 'motors' },
   { path: '/fluid', label: 'Water & Fluid', short: 'Fluid', icon: Droplets, department: 'fluid' },

@@ -4,6 +4,7 @@ import { AppShell } from '@/app/layout/AppShell';
 
 const Overview = lazy(() => import('@/features/overview/OverviewPage'));
 const Twin = lazy(() => import('@/features/digital-twin/DigitalTwinPage'));
+const Plant3D = lazy(() => import('@/features/plant-3d/Plant3DPage'));
 const Electrical = lazy(() => import('@/features/electrical/ElectricalPage'));
 const Motors = lazy(() => import('@/features/motors-drives/MotorsPage'));
 const Fluid = lazy(() => import('@/features/fluid-systems/FluidPage'));
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: page(<Overview />) },
       { path: 'twin', element: page(<Twin />) },
+      { path: 'plant-3d', element: page(<Plant3D />) },
       { path: 'electrical', element: page(<Electrical />) },
       { path: 'motors', element: page(<Motors />) },
       { path: 'fluid', element: page(<Fluid />) },

@@ -4,6 +4,7 @@ import { go, mimicItem, openApp, setRole, setSpeed } from './helpers';
 const PAGES = [
   ['Plant Overview', 'Plant Overview'],
   ['Digital Twin', 'Digital Twin · Plant Mimic'],
+  ['3D Plant', '3D Plant'],
   ['Electrical Power', 'Electrical Power & Distribution'],
   ['Motors & Drives', 'Motor Control & Electric Drives'],
   ['Water & Fluid', 'Water, Pumping & Fluid Systems'],
@@ -138,6 +139,20 @@ test('documentation links components to the live inspector and pages', async ({ 
   await page.locator('#c-TK-301').getByRole('button', { name: 'Show on Digital Twin' }).click();
   await expect(page).toHaveURL(/\/twin$/);
   await expect(page.getByRole('complementary', { name: 'Equipment inspector' })).toContainText('TK-301');
+});
+
+test('3D plant: every equipment item is in the model and opens the inspector', async ({ page }) => {
+  await openApp(page, '/plant-3d');
+  const goTo = page.getByLabel('Go to equipment');
+  await expect(goTo).toBeEnabled({ timeout: 40_000 });
+  await expect(page.getByRole('group', { name: '3D plant model' }).locator('canvas')).toBeVisible();
+  // The 31 items of the plant definition plus the placeholder.
+  await expect(goTo.locator('option')).toHaveCount(32);
+  await goTo.selectOption('TK-301');
+  await expect(page.getByRole('complementary', { name: 'Equipment inspector' })).toContainText('TK-301');
+  await expect(page.getByRole('button', { name: /^TK-301 Heated process vessel/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Cooling tower', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Cooling tower', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test.describe('mobile navigation', () => {

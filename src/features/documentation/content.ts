@@ -15,6 +15,10 @@ export const PAGE_DOCS: Record<string, { summary: string; use: string[] }> = {
     summary: 'The full animated 2D process mimic of the plant, driven only by engine state.',
     use: ['Click or tab to any symbol to open the inspector with live values, ratings, connections and controls.', 'Filter by department, show abnormal equipment only, or hide labels.', 'Pan with drag, zoom with the wheel or the buttons, and use the simplified list view on small screens.', 'Selecting an item outlines everything upstream and downstream of it.'],
   },
+  '/plant-3d': {
+    summary: 'A realistic 3D model of the whole plant. Everything that moves follows the live simulation.',
+    use: ['Drag to orbit, scroll or pinch to zoom and right-drag to move, or use the camera views and the guided tour.', 'Select equipment in the model, by its label or from the "Go to equipment" list to open the inspector with values and controls.', 'Look into the tanks and the vessel to see the real levels, the agitator and the contents changing colour with temperature.', 'Follow the moving bands on pipes and cables to see power, water, cooling water and air, and turn them, the labels or the roof on and off.', 'Switch to night: the lamps are fed from AUX-01, so a power cut darkens the plant until G-01 takes over.'],
+  },
   '/electrical': {
     summary: 'Supply, transformer, main breaker and bus: voltages, currents, power, power factor and energy.',
     use: ['Open, close and reset CB-01 (with confirmation).', 'Watch transformer loading and its thermal state.', 'Follow bus voltage and power trends during faults.'],
