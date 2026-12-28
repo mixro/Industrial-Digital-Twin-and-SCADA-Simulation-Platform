@@ -19,6 +19,10 @@ Requires Node 20.19 or newer.
 | `npm test`                           | Vitest: engineering models, state machines and engine scenarios |
 | `npm run lint` / `npm run typecheck` | ESLint and TypeScript                                           |
 
+## Learn the plant step by step
+
+Open **Learn** in the side menu. Fourteen short lessons explain the platform, each part of the plant and how to handle faults. Tasks are checked against the live simulation, and a guide stays on screen while you move between pages. Lesson text is in `src/features/learn/lessons.ts`; its tests play the operating and fault lessons on the real engine, so run them after changing the plant.
+
 ## Try the demo
 
 1. Open **Plant Overview**: the plant starts in normal production (seed 4217).

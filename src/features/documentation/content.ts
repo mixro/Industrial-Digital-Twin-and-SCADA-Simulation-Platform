@@ -51,6 +51,10 @@ export const PAGE_DOCS: Record<string, { summary: string; use: string[] }> = {
     summary: 'Active alarms, alarm history and the event log.',
     use: ['Filter by priority, department and state.', 'Acknowledge one alarm or all of them.', 'Read who did what and when in the event log (commands, interlocks, protections, faults).'],
   },
+  '/learn': {
+    summary: 'A step-by-step course: how to use the platform, how each part of the plant works, and how to handle faults.',
+    use: ['Start with lesson 1, or open any lesson directly.', 'Do the task in each step on the live plant: it is ticked off when the simulation shows it happened.', 'Follow a lesson onto other pages: the guide stays at the bottom of the screen until you end it.', 'Answer the question at the end to finish a lesson. Progress is kept in this browser.'],
+  },
   '/lab': {
     summary: 'Simulation control for engineers: scenarios, fault injection, speed and reset.',
     use: ['Run any of the ten predefined scenarios and watch its key measurements live.', 'Inject or clear individual faults on any equipment.', 'Compare stored scenario runs and export a report.', 'Reset the plant to the baseline "Normal production".'],

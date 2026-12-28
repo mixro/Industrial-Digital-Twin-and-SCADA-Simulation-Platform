@@ -14,6 +14,8 @@ const Utilities = lazy(() => import('@/features/utilities/UtilitiesPage'));
 const Instrumentation = lazy(() => import('@/features/instrumentation/InstrumentationPage'));
 const Alarms = lazy(() => import('@/features/alarms-events/AlarmsPage'));
 const Lab = lazy(() => import('@/features/simulation-lab/SimulationLabPage'));
+const Learn = lazy(() => import('@/features/learn/LearnPage'));
+const Lesson = lazy(() => import('@/features/learn/LessonPage'));
 const Trends = lazy(() => import('@/features/analytics/TrendsPage'));
 const Equipment = lazy(() => import('@/features/equipment-registry/EquipmentPage'));
 const Settings = lazy(() => import('@/features/settings/SettingsPage'));
@@ -37,6 +39,8 @@ export const router = createBrowserRouter([
       { path: 'utilities', element: page(<Utilities />) },
       { path: 'instrumentation', element: page(<Instrumentation />) },
       { path: 'alarms', element: page(<Alarms />) },
+      { path: 'learn', element: page(<Learn />) },
+      { path: 'learn/:lessonId', element: page(<Lesson />) },
       { path: 'lab', element: page(<Lab />) },
       { path: 'trends', element: page(<Trends />) },
       { path: 'equipment', element: page(<Equipment />) },
