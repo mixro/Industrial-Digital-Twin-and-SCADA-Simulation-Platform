@@ -112,7 +112,10 @@ export default function Plant3DPage() {
         s.flyTo(VIEWS[0].eye, VIEWS[0].target, true);
         const canvas = host.current!.querySelector('canvas');
         canvas?.addEventListener('webglcontextlost', () => scene.current === s && setStatus('failed'));
-        setStatus('ready');
+        s.ready.then(
+          () => scene.current === s && setStatus('ready'),
+          () => scene.current === s && setStatus('failed'),
+        );
       } catch (e) {
         console.warn('3D plant could not start', e);
         setStatus('failed');

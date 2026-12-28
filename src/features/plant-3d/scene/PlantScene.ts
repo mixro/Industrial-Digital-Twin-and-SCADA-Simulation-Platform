@@ -52,7 +52,11 @@ export class PlantScene {
   private readonly lampGlass: THREE.Mesh[] = [];
   private readonly marker: THREE.Mesh;
   private readonly envs: Partial<Record<TimeOfDay, THREE.WebGLRenderTarget>> = {};
-  private readonly stop: () => void;
+  private stop: () => void = () => {};
+  /** Resolves once shaders are compiled (in the background where the browser allows it) and drawing has begun. */
+  readonly ready: Promise<void>;
+  private drawing: WebGLSync | null = null;
+  private drawStart = 0;
   private readonly resize: ResizeObserver;
   private readonly hooks: Hooks;
   private readonly host: HTMLElement;
@@ -69,13 +73,21 @@ export class PlantScene {
   private frameNo = 0;
   private slow = 0;
   private quality = 2;
+  /** No graphics card: the browser draws on the processor and needs breathing room between frames. */
+  private readonly software = isSoftwareRenderer();
+  private restUntil = 0;
+  private pendingDt = 0;
+  private lastFrameAt = 0;
   private down: { x: number; y: number } | null = null;
   private disposed = false;
 
   constructor(host: HTMLElement, hooks: Hooks) {
     this.host = host;
     this.hooks = hooks;
-    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
+    const r = (this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.software,
+      powerPreference: 'high-performance',
+    }));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false;
@@ -125,7 +137,8 @@ export class PlantScene {
     this.scene.add(this.sky, this.night);
     const { sun } = this;
     sun.castShadow = true;
-    sun.shadow.mapSize.set(4096, 4096);
+    if (this.software) this.quality = 0;
+    sun.shadow.mapSize.setScalar(this.software ? 1024 : 4096);
     Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 26, bottom: -26, near: 10, far: 130 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.035;
@@ -150,7 +163,10 @@ export class PlantScene {
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(host);
     this.fit();
-    this.stop = subscribeFrame((dt) => this.frame(dt));
+    this.camera.position.set(20, 16, 32);
+    this.ready = r.compileAsync(this.scene, this.camera).then(() => {
+      if (!this.disposed) this.stop = subscribeFrame((dt) => this.frame(dt));
+    });
   }
 
   // ------------------------------------------------------------------ public API
@@ -196,7 +212,8 @@ export class PlantScene {
     // On tall, narrow screens step back so the same subject still fits.
     const back = Math.min(2, Math.max(1, 1.25 / this.camera.aspect));
     eye1.sub(at1).multiplyScalar(back).add(at1);
-    if (instant || reducedMotion()) {
+    if (instant || this.software || reducedMotion()) {
+      this.restUntil = 0;
       this.fly = null;
       this.camera.position.copy(eye1);
       this.controls.target.copy(at1);
@@ -355,7 +372,9 @@ export class PlantScene {
   private fit() {
     const w = Math.max(1, this.host.clientWidth);
     const h = Math.max(1, this.host.clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [0.6, 1, 2][this.quality]));
+    this.renderer.setPixelRatio(
+      this.software ? 0.5 : Math.min(window.devicePixelRatio || 1, [0.6, 1, 2][this.quality]),
+    );
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -396,8 +415,13 @@ export class PlantScene {
 
   // ------------------------------------------------------------------ frame loop
 
-  private frame(dt: number) {
+  private frame(tick: number) {
     if (this.disposed) return;
+    const started = performance.now();
+    this.pendingDt = Math.min(0.5, this.pendingDt + tick);
+    if (this.software && !this.rested(started)) return;
+    const dt = this.pendingDt;
+    this.pendingDt = 0;
     const { live, ctx, controls, camera } = this;
     this.frameNo++;
     this.t += dt;
@@ -430,10 +454,15 @@ export class PlantScene {
       (this.marker.material as THREE.MeshBasicMaterial).opacity = reducedMotion()
         ? 1
         : 0.65 + 0.35 * Math.sin(this.t * 4);
-    if (this.frameNo % 6 === 0 || this.frameNo < 3) this.renderer.shadowMap.needsUpdate = true;
+    if (this.frameNo % (this.software ? 60 : 6) === 0 || this.frameNo < 3) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, camera);
     this.placeLabels();
-    this.adapt(dt);
+    if (this.software) {
+      const gl = this.renderer.getContext() as WebGL2RenderingContext;
+      this.drawing = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      this.drawStart = started;
+    } else this.adapt(started);
   }
 
   private updateBeacons() {
@@ -460,11 +489,26 @@ export class PlantScene {
     }
   }
 
+  /** Software drawing: true once the last frame is finished and the processor had twice as long for other work. */
+  private rested(now: number): boolean {
+    if (this.drawing) {
+      const gl = this.renderer.getContext() as WebGL2RenderingContext;
+      if (gl.getSyncParameter(this.drawing, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      gl.deleteSync(this.drawing);
+      this.drawing = null;
+      this.restUntil = now + Math.min(1500, (now - this.drawStart) * 2);
+    }
+    return now >= this.restUntil;
+  }
+
   /** Lower the resolution, then the shadow size, when the device cannot keep up. */
-  private adapt(dt: number) {
-    if (this.frameNo < 30 || dt === 0 || document.hidden) return;
-    this.slow = this.slow * 0.95 + (dt > 0.034 ? 0.05 : 0);
-    if (this.slow < 0.8 || this.quality === 0) return;
+  private adapt(now: number) {
+    const gap = now - this.lastFrameAt;
+    this.lastFrameAt = now;
+    // The first frames compile shaders; long gaps are a hidden tab, not a slow device.
+    if (this.frameNo < 12 || gap > 3000 || this.quality === 0) return;
+    this.slow = gap > 34 ? this.slow + Math.min(1, gap / 200) : Math.max(0, this.slow - 0.3);
+    if (this.slow < 6) return;
     this.quality--;
     this.slow = 0;
     this.frameNo = 3;
@@ -521,6 +565,16 @@ export class PlantScene {
       it.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }
   }
+}
+
+/** True when WebGL runs on the processor (no graphics card, or acceleration is switched off). */
+function isSoftwareRenderer(): boolean {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return false;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 
 /** Corner brackets around a box: marks the selection without hiding the equipment. */
